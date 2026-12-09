@@ -1,0 +1,22 @@
+GOLD CLICKER - Xbox 360 (RGH/JTAG), feito com o xsdk
+
+COMO GERAR O XEX
+1. Crie um repositorio novo no GitHub e envie TODOS os arquivos deste zip para a raiz
+   (incluindo a pasta escondida .github/workflows/build.yml).
+2. Abra a aba Actions > "Gerar XEX". A primeira vez demora bem mais (compila o compilador).
+3. Baixe o artefato "Gold-Clicker", copie o default.xex para uma pasta no console e abra pelo Aurora.
+
+CONTROLES
+A ou RT ........ clicar na moeda (alterne os dois para clicar mais rapido)
+Cima/baixo ..... escolher item        LB/RB ou esquerda/direita: trocar de aba
+X .............. comprar (no Prestigio: segurar 2 segundos)
+Y .............. pegar a pepita quando aparecer
+START .......... pausa (sons, vibracao, estatisticas, salvar e sair)
+
+O jogo salva sozinho a cada 20 s, na pausa e ao sair (goldclicker.sav na pasta do jogo).
+Ele nao rende ouro com o console desligado.
+
+MEXER NO JOGO
+game.c: precos, melhorias e conquistas    app.c: telas e controles
+gerar_arte.py: artes (roda no PC com Pillow e gera atlas.bin + sprites.h)
+pc/main_pc.c: teste no PC
