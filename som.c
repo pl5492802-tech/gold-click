@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdint.h>
 #include "som.h"
+#include "musica.h"
 #include "game.h"
 #include "xsdk/audio.h"
 #include "xsdk/kernel.h"
@@ -29,9 +30,9 @@ static void nota(float hz, float vol, float duracao, float atraso)
 static void atender(unsigned ev)
 {
     if (ev & EV_CLIQUE) {             /* moeda: duas parciais, com leve variacao de tom */
-        float f = 1568.0f * (1.0f + (float)(moedas++ % 5) * 0.03f);
-        nota(f, 0.12f, 0.09f, 0);
-        nota(f * 2.01f, 0.06f, 0.07f, 0.012f);
+        float f = 659.0f * (1.0f + (float)(moedas++ % 5) * 0.02f);   /* grave, curto e macio */
+        nota(f, 0.08f, 0.06f, 0);
+        nota(f * 2.0f, 0.02f, 0.04f, 0.008f);
     }
     if (ev & EV_CRITICO) { nota(1047, 0.18f, 0.25f, 0); nota(2093, 0.14f, 0.35f, 0.05f); }
     if (ev & EV_COMPRA) { nota(784, 0.18f, 0.18f, 0); nota(1175, 0.18f, 0.28f, 0.07f); }
@@ -69,6 +70,7 @@ static uint32_t alimentar(void *contexto)
                 v->vol *= v->queda;
             }
         }
+        musica_mixar(mono, XSDK_AUDIO_FRAME_SAMPLES);
         for (int c = 0; c < XSDK_AUDIO_CHANNELS; c++) {
             int frente = c == XSDK_AUDIO_FRONT_LEFT || c == XSDK_AUDIO_FRONT_RIGHT;
             for (int i = 0; i < XSDK_AUDIO_FRAME_SAMPLES; i++) {
@@ -91,11 +93,17 @@ void som_abrir(void)
         xsdk_log_write("som: nao abriu o audio");
         return;
     }
+    musica_iniciar(XSDK_AUDIO_RATE_HZ);
     if (!NT_SUCCESS(xsdk_thread_create_on(&alimentador, 64 * 1024, alimentar, 0, 4))) {
         xsdk_log_write("som: nao criou a thread");
         alimentador = 0;
         (void)xsdk_audio_close();
     }
+}
+
+void som_musica(int ligada)
+{
+    musica_ligar(ligada);
 }
 
 void som_fechar(void)

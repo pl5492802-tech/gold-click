@@ -191,6 +191,12 @@ for nome, im in [('BRANCO', branco), ('MOEDA', moeda()), ('RAIOS', raios()), ('B
 for i, f in enumerate(ICONES):
     sprites.append(('ICONE%d' % i, icone(f)))
 
+# mapa dos mundos (BACK): fundo de pergaminho, medalhas liberadas/trancadas e placas. Veja a pasta arte/
+MAPA = ['FUNDO', 'OURO', 'CRISTAL', 'LAVA', 'CRISTAL_X', 'LAVA_X', 'PLACA1', 'PLACA2', 'PLACA3', 'PLACA2_X', 'PLACA3_X']
+import os
+for n in MAPA:
+    sprites.append(('MAPA_' + n, Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'mapa_%s.png' % n.lower())).convert('RGBA')))
+
 CHARS = [chr(c) for c in range(32, 127)] + list('ÁÀÂÃÉÊÍÓÔÕÚÇáàâãéêíóôõúçÑñ¡¿Üü')
 TAMS = (22, 46)
 glifos = []
@@ -231,7 +237,8 @@ with open('sprites.h', 'w', encoding='utf-8') as h:
     h.write('/* gerado por gerar_arte.py */\n#ifndef SPRITES_H\n#define SPRITES_H\n#include <stdint.h>\n')
     h.write('#define ATLAS_W %d\n#define ATLAS_H %d\n' % (W, H))
     h.write('typedef struct { uint16_t x, y, w, h; } Sprite;\n')
-    h.write('enum { %s, S_ICONES, S_TOTAL = S_ICONES + %d };\n' % (', '.join('S_' + n for n, _ in sprites[:9]), len(ICONES)))
+    h.write('enum { %s, S_ICONES, S_MAPA = S_ICONES + %d, %s, S_TOTAL };\n' % (', '.join('S_' + n for n, _ in sprites[:9]), len(ICONES),
+            ', '.join(('S_MAPA_' + n) + (' = S_MAPA' if k == 0 else '') for k, n in enumerate(MAPA))))
     h.write('static const Sprite SPR[S_TOTAL] = {\n')
     for (n, im), p in zip(sprites, pos): h.write('    {%d,%d,%d,%d},\n' % (*p, *im.size))
     h.write('};\n#define NCHARS %d\n#define NTAMS 2\nstatic const uint16_t FONTE_PX[NTAMS] = {%d, %d};\n' % (len(CHARS), *TAMS))

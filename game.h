@@ -5,17 +5,23 @@
 
 #define NGER 8        /* geradores (producao automatica) */
 #define NPOD 12       /* poderes (compra unica) */
+#define NPODC 6       /* poderes de cristal (nao somem no prestigio) */
+#define NPODL 6       /* poderes de lava */
+#define LAVA_ABRE 1e9 /* cristal total para abrir o Mundo de Lava */
 #define NCONQ 15      /* conquistas */
 #define NMACICA 10    /* barras macicas do Cofre Real */
+#define NAFK 5        /* niveis das melhorias do ganho offline */
 #define PRESTIGIOS_COFRE 5
 
 enum { P_FERRO, P_LUVA, P_PEPITA, P_ACO, P_IMA, P_TURNO, P_AUTO, P_MIDAS, P_DIAMANTE, P_DINAMITE, P_SORTE, P_LASER };
 enum { EV_CLIQUE = 1, EV_CRITICO = 2, EV_COMPRA = 4, EV_CONQUISTA = 8, EV_PEPITA_SURGIU = 16,
-       EV_PEPITA = 32, EV_PRESTIGIO = 64, EV_NEGADO = 128 };
+       EV_PEPITA = 32, EV_PRESTIGIO = 64, EV_NEGADO = 128, EV_ERUPCAO = 256 };
 
 typedef struct { const char *nome, *desc; double custo, producao; const char *nome_es, *desc_es; } Gerador;
 typedef struct { const char *nome, *desc; double custo; const char *nome_es, *desc_es; } Poder;
 typedef struct { const char *nome, *desc, *nome_es, *desc_es; } Conquista;
+/* o que o jogador ganhou enquanto o console estava desligado */
+typedef struct { double segundos, pagos, ouro, cristal, magma; int limitado; } Retorno;
 
 /* idioma: 0 = portugues, 1 = espanhol */
 extern int g_idioma;
@@ -23,7 +29,11 @@ extern int g_idioma;
 #define NOME(t) TR((t).nome, (t).nome_es)
 #define DESC(t) TR((t).desc, (t).desc_es)
 extern const Gerador GER[NGER];
+extern const Gerador GERC[NGER];   /* maquinas do Mundo de Cristal */
 extern const Poder POD[NPOD];
+extern const Poder PODC[NPODC];
+extern const Gerador GERL[NGER];   /* maquinas do Mundo de Lava */
+extern const Poder PODL[NPODL];
 extern const Conquista CONQ[NCONQ];
 
 typedef struct {
@@ -33,7 +43,19 @@ typedef struct {
     uint8_t pod[NPOD], conq[NCONQ];
     uint32_t barras, prestigios;
     uint8_t efeitos, vibracao, idioma;   /* idioma vai gravado junto com a vibracao (bit 1) */
+    uint8_t musica;           /* gravado junto com os efeitos (bit 1 = desligada), assim saves antigos tocam musica */
     uint8_t macicas;          /* barras do cofre: cada uma dobra o ouro, nao somem no prestigio */
+    double cristal, cristal_total;   /* Mundo de Cristal: nao some no prestigio */
+    int gerc[NGER];
+    uint8_t mundo;            /* 0 = ouro, 1 = cristal, 2 = lava */
+    uint8_t podc[NPODC];
+    double magma, magma_total;       /* Mundo de Lava */
+    int gerl[NGER];
+    uint8_t podl[NPODL];
+    int64_t visto;            /* ultima hora (UTC, s) vista pelo jogo; nunca anda para tras */
+    uint8_t afk_tempo, afk_efic;   /* niveis 0..NAFK-1 das melhorias offline (nao somem no prestigio) */
+    float calor;              /* 0..1: enche clicando na lava; cheio = erupcao */
+    double ultima_erupcao;
     /* so durante o jogo */
     float combo;              /* 0..1, enche clicando */
     float pepita_t;           /* tempo ate surgir a proxima */
@@ -56,17 +78,49 @@ double jogo_por_clique(const Jogo *j);        /* sem critico */
 float  jogo_mult_combo(const Jogo *j);
 double jogo_custo_gerador(const Jogo *j, int i);
 int    jogo_comprar_gerador(Jogo *j, int i);
+/* compra em quantidade: mundo 0 ouro, 1 cristal, 2 lava; n unidades (n <= 0: o maximo que der) */
+int    jogo_lote(const Jogo *j, int mundo, int i, int n, double *custo);   /* quantas compraria (ate n) e o custo total */
+int    jogo_comprar_lote(Jogo *j, int mundo, int i, int n);                /* quantas comprou */
 int    jogo_comprar_poder(Jogo *j, int i);
 int    jogo_cofre_aberto(const Jogo *j);
 double jogo_custo_macica(const Jogo *j);
 int    jogo_comprar_macica(Jogo *j);
 int    jogo_pegar_pepita(Jogo *j);
+int    jogo_cristal_aberto(const Jogo *j);
+double jogo_cristal_por_segundo(const Jogo *j);
+double jogo_cristal_por_clique(const Jogo *j);  /* sem critico */
+double jogo_custo_gerc(const Jogo *j, int i);
+int    jogo_comprar_gerc(Jogo *j, int i);
+double jogo_bonus_cristal(const Jogo *j);       /* multiplicador que o cristal da no ouro */
+int    jogo_trocar_mundo(Jogo *j);
+int    jogo_mundo_aberto(const Jogo *j, int m);   /* 0 ouro, 1 cristal, 2 lava */
+int    jogo_ir_mundo(Jogo *j, int m);             /* vai direto para o mundo m, se estiver aberto */
+int    jogo_comprar_podc(Jogo *j, int i);
+int    jogo_lava_aberto(const Jogo *j);
+double jogo_lava_por_segundo(const Jogo *j);
+double jogo_lava_por_clique(const Jogo *j);
+double jogo_custo_gerl(const Jogo *j, int i);
+int    jogo_comprar_gerl(Jogo *j, int i);
+int    jogo_comprar_podl(Jogo *j, int i);
+double jogo_bonus_lava(const Jogo *j);          /* multiplicador que a lava da no cristal */              /* 0 se o mundo de cristal ainda esta trancado */
+/* ganho offline */
+int    jogo_afk_horas(const Jogo *j);             /* maximo de horas pagas por ausencia */
+int    jogo_afk_pct(const Jogo *j);               /* % da producao que rende fora */
+double jogo_afk_custo(const Jogo *j, int i);      /* i: 0 tempo, 1 eficiencia; 0 = no maximo */
+int    jogo_comprar_afk(Jogo *j, int i);
+void   jogo_afk_por_hora(const Jogo *j, double *ouro, double *cristal, double *magma);
+void   jogo_marcar_hora(Jogo *j, int64_t agora); /* chame a cada salvamento */
+int    jogo_retorno(Jogo *j, int64_t agora, Retorno *r);   /* ao abrir: paga a ausencia; 1 se pagou */
 uint32_t jogo_barras_ganhas(const Jogo *j);   /* quantas um prestigio daria agora */
 int    jogo_prestigiar(Jogo *j);
 
 /* salvamento: formato fixo, big-endian, com soma de verificacao */
 #define SAVE_TAM_V1 (8 + 7 * 8 + NGER * 4 + NPOD + NCONQ + 4 + 4 + 2 + 4)   /* sem o cofre */
-#define SAVE_TAM (SAVE_TAM_V1 + 1)
+#define SAVE_TAM_V2 (SAVE_TAM_V1 + 1)
+#define SAVE_TAM_V3 (SAVE_TAM_V2 + 2 * 8 + NGER * 4 + 1)   /* com o Mundo de Cristal */
+#define SAVE_TAM_V4 (SAVE_TAM_V3 + NPODC)               /* com os poderes de cristal */
+#define SAVE_TAM_V5 (SAVE_TAM_V4 + 2 * 8 + NGER * 4 + NPODL)   /* com o Mundo de Lava */
+#define SAVE_TAM (SAVE_TAM_V5 + 8 + 2)                          /* com a hora e o ganho offline */
 void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM]);
 int  jogo_carregar(Jogo *j, const uint8_t *b, int n);   /* 1 se o arquivo vale */
 
