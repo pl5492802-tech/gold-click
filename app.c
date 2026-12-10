@@ -10,10 +10,11 @@
 #define OURO_TXT 0xFFFFD23C
 #define CINZA 0xFFA9A3B5
 
-static const struct { const char *nome; uint32_t cor; } MOEDAS[NMACICA + 1] = {
-    { "Ouro", 0xFFFFFFFF }, { "Rubi", 0xFFFF5468 }, { "Esmeralda", 0xFF4CE884 }, { "Safira", 0xFF529CFF },
-    { "Ametista", 0xFFC274FF }, { "Diamante", 0xFFC4F8FF }, { "Platina", 0xFFEEEAFF }, { "Fogo", 0xFFFF7418 },
-    { "Obsidiana", 0xFF7A70A0 }, { "Solar", 0xFFFFF070 }, { "Cósmica", 0xFFFF80E0 },
+static const struct { const char *nome; uint32_t cor; const char *nome_es; } MOEDAS[NMACICA + 1] = {
+    { "Ouro", 0xFFFFFFFF, "Oro" }, { "Rubi", 0xFFFF5468, "Rubí" }, { "Esmeralda", 0xFF4CE884, "Esmeralda" },
+    { "Safira", 0xFF529CFF, "Zafiro" }, { "Ametista", 0xFFC274FF, "Amatista" }, { "Diamante", 0xFFC4F8FF, "Diamante" },
+    { "Platina", 0xFFEEEAFF, "Platino" }, { "Fogo", 0xFFFF7418, "Fuego" }, { "Obsidiana", 0xFF7A70A0, "Obsidiana" },
+    { "Solar", 0xFFFFF070, "Solar" }, { "Cósmica", 0xFFFF80E0, "Cósmica" },
 };
 
 /* desenha a moeda do nivel n; a Cosmica muda de cor sozinha */
@@ -86,7 +87,7 @@ void app_salvo(App *a, int ok)
 
 void app_carregado(App *a)
 {
-    avisar(a, "JOGO CARREGADO", "Continuando de onde você parou");
+    avisar(a, TR("JOGO CARREGADO", "PARTIDA CARGADA"), TR("Continuando de onde você parou", "Continuando desde donde lo dejaste"));
 }
 
 static void clicar(App *a)
@@ -121,13 +122,14 @@ static void mover(App *a, int d)
 static void pausa(App *a, unsigned novo)
 {
     if (novo & (C_START | C_B)) { a->pausa = 0; a->gravar = 1; return; }
-    if (novo & C_CIMA) a->pausa_sel = (a->pausa_sel + 4) % 5;
-    if (novo & C_BAIXO) a->pausa_sel = (a->pausa_sel + 1) % 5;
+    if (novo & C_CIMA) a->pausa_sel = (a->pausa_sel + 5) % 6;
+    if (novo & C_BAIXO) a->pausa_sel = (a->pausa_sel + 1) % 6;
     if (!(novo & C_A)) return;
     if (a->pausa_sel == 0) a->pausa = 0;
     else if (a->pausa_sel == 1) { }               /* salvar agora: so o pedido abaixo */
     else if (a->pausa_sel == 2) a->j.efeitos ^= 1;
     else if (a->pausa_sel == 3) a->j.vibracao ^= 1;
+    else if (a->pausa_sel == 4) { a->j.idioma ^= 1; g_idioma = a->j.idioma; }
     else a->sair = 1;
     a->gravar = 1;
 }
@@ -186,6 +188,7 @@ static void abertura(App *a, unsigned novo, float dt)
 void app_passo(App *a, unsigned seg, unsigned novo, float dt)
 {
     a->t += dt;
+    g_idioma = a->j.idioma;
     a->eventos = 0;
     a->salvo_t -= dt;
     if (a->intro_t > 0) { abertura(a, novo, dt); return; }
@@ -215,8 +218,8 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
         if (a->aba == ABA_PODERES) jogo_comprar_poder(&a->j, a->sel[ABA_PODERES]);
         if (a->aba == ABA_COFRE && jogo_comprar_macica(&a->j)) {
             char s[96];
-            snprintf(s, sizeof s, "Moeda de %s liberada. Ouro x2!", MOEDAS[a->j.macicas].nome);
-            avisar(a, "BARRA MACIÇA!", s);
+            snprintf(s, sizeof s, TR("Moeda de %s liberada. Ouro x2!", "Moneda de %s desbloqueada. ¡Oro x2!"), NOME(MOEDAS[a->j.macicas]));
+            avisar(a, TR("BARRA MACIÇA!", "¡LINGOTE MACIZO!"), s);
             espalhar(a, MX, MY, 60, 0);
             a->gravar = 1;
         }
@@ -227,8 +230,8 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
             jogo_prestigiar(&a->j);
             a->segurar_x = -1000;   /* so de novo depois de soltar */
             a->gravar = 1;
-            if (a->j.prestigios == PRESTIGIOS_COFRE) avisar(a, "COFRE REAL LIBERADO!", "Veja a nova aba Cofre");
-            else avisar(a, "PRESTÍGIO!", "Suas barras de ouro aumentam tudo");
+            if (a->j.prestigios == PRESTIGIOS_COFRE) avisar(a, TR("COFRE REAL LIBERADO!", "¡COFRE REAL DESBLOQUEADO!"), TR("Veja a nova aba Cofre", "Mira la nueva pestaña Cofre"));
+            else avisar(a, TR("PRESTÍGIO!", "¡PRESTIGIO!"), TR("Suas barras de ouro aumentam tudo", "Tus lingotes de oro lo aumentan todo"));
             espalhar(a, MX, MY, 60, 0);
         }
     } else a->segurar_x = 0;
@@ -238,16 +241,16 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
         espalhar(a, (float)a->j.pepita_x, (float)a->j.pepita_y, 30, 1);
         if (a->j.ultima_pepita > 0) {
             formatar(a->j.ultima_pepita, n, sizeof n);
-            snprintf(s, sizeof s, "Você ganhou %s de ouro", n);
-            avisar(a, "PEPITA!", s);
-        } else avisar(a, "FRENESI x7!", "Produção e clique x7 por 20 segundos");
+            snprintf(s, sizeof s, TR("Você ganhou %s de ouro", "Ganaste %s de oro"), n);
+            avisar(a, TR("PEPITA!", "¡PEPITA!"), s);
+        } else avisar(a, TR("FRENESI x7!", "¡FRENESÍ x7!"), TR("Produção e clique x7 por 20 segundos", "Producción y clic x7 por 20 segundos"));
     }
 
     jogo_passo(&a->j, dt);
     a->eventos = a->j.eventos;
     a->j.eventos = 0;
     if (a->eventos & EV_CONQUISTA)
-        avisar(a, "CONQUISTA DESBLOQUEADA", CONQ[a->j.ultima_conquista].nome);
+        avisar(a, TR("CONQUISTA DESBLOQUEADA", "LOGRO DESBLOQUEADO"), NOME(CONQ[a->j.ultima_conquista]));
 
     animar(a, dt);
 }
@@ -311,10 +314,10 @@ static void lado_moeda(const App *a)
         snprintf(n, sizeof n, "%.1f", jogo_por_segundo(j));
         for (char *c = n; *c; c++) if (*c == '.') *c = ',';
     }
-    snprintf(s, sizeof s, "de ouro  |  %s por segundo", n);
+    snprintf(s, sizeof s, TR("de ouro  |  %s por segundo", "de oro  |  %s por segundo"), n);
     sombra(MX, 134, 20, CINZA, 1, s);
     formatar(jogo_por_clique(j), n, sizeof n);
-    snprintf(s, sizeof s, "+%s por clique", n);
+    snprintf(s, sizeof s, TR("+%s por clique", "+%s por clic"), n);
     sombra(MX, 160, 20, 0xFFFFE590, 1, s);
 
     float lado = 330 * (1 - 0.07f * a->aperto) + sinf(a->t * 2.2f) * 4;
@@ -339,7 +342,7 @@ static void lado_moeda(const App *a)
     snprintf(s, sizeof s, "COMBO x%.1f", jogo_mult_combo(j));
     sombra(MX, 580, 18, 0xFFFFFFFF, 1, s);
     if (frenesi) {
-        snprintf(s, sizeof s, "FRENESI x7  %ds", (int)j->frenesi + 1);
+        snprintf(s, sizeof s, TR("FRENESI x7  %ds", "FRENESÍ x7  %ds"), (int)j->frenesi + 1);
         sombra(MX, 636, 30, 0xFFFF9A40, 1, s);
     }
 
@@ -348,7 +351,7 @@ static void lado_moeda(const App *a)
         float v = j->pepita_viva < 2 && fmodf(a->t, 0.2f) < 0.1f ? 0.35f : 1.0f;
         spr(S_BRILHO, x - 90, y - 90, 180, 180, alfa(0xD0FFF0A0, v));
         spr(S_PEPITA, x - 48, y - 48, 96, 96, alfa(0xFFFFFFFF, v));
-        botao(x - 50, y + 46, "Y", 0xFFC99A10, "Pegar!", 0);
+        botao(x - 50, y + 46, "Y", 0xFFC99A10, TR("Pegar!", "¡Atrapar!"), 0);
     }
 }
 
@@ -378,10 +381,10 @@ static void cofre(const App *a)
     sombra(916, 96, 34, OURO_TXT, 1, "COFRE REAL");
     if (!jogo_cofre_aberto(j)) {
         spr(S_ICONES + 21, 836, 180, 160, 160, 0xFF50485C);
-        txt(916, 370, 24, 0xFFFFFFFF, 1, "Trancado");
-        snprintf(s, sizeof s, "Faça %d prestígios para abrir", PRESTIGIOS_COFRE);
+        txt(916, 370, 24, 0xFFFFFFFF, 1, TR("Trancado", "Cerrado"));
+        snprintf(s, sizeof s, TR("Faça %d prestígios para abrir", "Haz %d prestigios para abrirlo"), PRESTIGIOS_COFRE);
         txt(916, 412, 20, CINZA, 1, s);
-        snprintf(s, sizeof s, "Você tem %u de %d", (unsigned)j->prestigios, PRESTIGIOS_COFRE);
+        snprintf(s, sizeof s, TR("Você tem %u de %d", "Tienes %u de %d"), (unsigned)j->prestigios, PRESTIGIOS_COFRE);
         txt(916, 448, 22, 0xFFE0605A, 1, s);
         return;
     }
@@ -391,30 +394,32 @@ static void cofre(const App *a)
         for (int c = 0; c < 4 - linha; c++, k++)
             spr(S_ICONES + 21, 916 - (4 - linha) * 41.0f + c * 82, 270 - linha * 36.0f, 80, 80,
                 k < j->macicas ? 0xFFFFFFFF : 0x30FFFFFF);
-    snprintf(s, sizeof s, "Barras maciças: %d de %d  |  ouro x%u", j->macicas, NMACICA, 1u << j->macicas);
+    snprintf(s, sizeof s, TR("Barras maciças: %d de %d  |  ouro x%u", "Lingotes macizos: %d de %d  |  oro x%u"), j->macicas, NMACICA, 1u << j->macicas);
     txt(916, 364, 20, 0xFFFFFFFF, 1, s);
-    snprintf(s, sizeof s, "Moeda atual: %s", MOEDAS[j->macicas].nome);
+    snprintf(s, sizeof s, TR("Moeda atual: %s", "Moneda actual: %s"), NOME(MOEDAS[j->macicas]));
     txt(916, 394, 18, CINZA, 1, s);
     if (j->macicas >= NMACICA) {
         moeda(NMACICA, a->t, 846, 440, 140, 1);
-        txt(916, 600, 22, OURO_TXT, 1, "Cofre completo!");
+        txt(916, 600, 22, OURO_TXT, 1, TR("Cofre completo!", "¡Cofre completo!"));
         return;
     }
-    txt(916, 436, 18, CINZA, 1, "Próxima moeda");
+    txt(916, 436, 18, CINZA, 1, TR("Próxima moeda", "Siguiente moneda"));
     moeda(j->macicas + 1, a->t, 756, 462, 80, 1);
-    txt(852, 474, 26, 0xFFFFFFFF, 0, MOEDAS[j->macicas + 1].nome);
-    txt(852, 510, 18, CINZA, 0, "Dobra todo o ouro para sempre");
+    txt(852, 474, 26, 0xFFFFFFFF, 0, NOME(MOEDAS[j->macicas + 1]));
+    txt(852, 510, 18, CINZA, 0, TR("Dobra todo o ouro para sempre", "Duplica todo el oro para siempre"));
     int pode = j->ouro >= jogo_custo_macica(j);
     caixa(716, 562, 400, 56, 12, pode ? 0xFF5A3C70 : 0xFF322442);
     formatar(jogo_custo_macica(j), n, sizeof n);
-    snprintf(s, sizeof s, "X: comprar por %s", n);
+    snprintf(s, sizeof s, TR("X: comprar por %s", "X: comprar por %s"), n);
     txt(916, 578, 21, pode ? 0xFFFFFFFF : 0xFFE0605A, 1, s);
 }
 
 static void painel(const App *a)
 {
     const Jogo *j = &a->j;
-    static const char *const abas[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio", "Cofre" };
+    static const char *const abas_pt[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio", "Cofre" };
+    static const char *const abas_es[NABAS] = { "Minería", "Poderes", "Logros", "Prestigio", "Cofre" };
+    const char *const *abas = g_idioma ? abas_es : abas_pt;
     char s[128], n[32];
     caixa(600, 24, 632, 636, 16, 0xD0160F20);
     for (int i = 0; i < NABAS; i++) {
@@ -434,18 +439,18 @@ static void painel(const App *a)
                 double c = jogo_custo_gerador(j, i);
                 formatar(GER[i].producao, n, sizeof n);
                 if (GER[i].producao < 1) snprintf(n, sizeof n, "0,2");
-                snprintf(s, sizeof s, "+%s/s cada  -  %s", n, GER[i].desc);
-                if (txt_larg(17, s) > 380) snprintf(s, sizeof s, "+%s/s cada", n);
-                linha(a, y, i == sel, i, oculto ? "???" : GER[i].nome, oculto ? "Continue garimpando" : s, oculto);
+                snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GER[i]));
+                if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
+                linha(a, y, i == sel, i, oculto ? "???" : NOME(GER[i]), oculto ? TR("Continue garimpando", "Sigue minando") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->ger[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco(y + 9, c, j->ouro >= c);
             } else if (a->aba == ABA_PODERES) {
-                linha(a, y, i == sel, NGER + i, POD[i].nome, POD[i].desc, 0);
-                if (j->pod[i]) txt(1204, y + 22, 20, 0xFF70E070, 2, "ATIVO");
+                linha(a, y, i == sel, NGER + i, NOME(POD[i]), DESC(POD[i]), 0);
+                if (j->pod[i]) txt(1204, y + 22, 20, 0xFF70E070, 2, TR("ATIVO", "ACTIVO"));
                 else preco(y + 9, POD[i].custo, j->ouro >= POD[i].custo);
             } else {
-                linha(a, y, i == sel, 20, CONQ[i].nome, CONQ[i].desc, !j->conq[i]);
+                linha(a, y, i == sel, 20, NOME(CONQ[i]), DESC(CONQ[i]), !j->conq[i]);
                 txt(1204, y + 22, 20, j->conq[i] ? 0xFF70E070 : 0xFF706880, 2, j->conq[i] ? "+1%" : "---");
             }
         }
@@ -456,31 +461,31 @@ static void painel(const App *a)
         if (a->aba == ABA_CONQUISTAS) {
             int q = 0;
             for (int i = 0; i < NCONQ; i++) q += j->conq[i];
-            snprintf(s, sizeof s, "%d de %d conquistas: +%d%% em todo o ouro", q, NCONQ, q);
+            snprintf(s, sizeof s, TR("%d de %d conquistas: +%d%% em todo o ouro", "%d de %d logros: +%d%% en todo el oro"), q, NCONQ, q);
         } else if (a->aba == ABA_GARIMPO)
-            snprintf(s, sizeof s, "Com 25, 50, 100 e 200 unidades a produção dobra");
+            snprintf(s, sizeof s, "%s", TR("Com 25, 50, 100 e 200 unidades a produção dobra", "Con 25, 50, 100 y 200 unidades la producción se duplica"));
         else
-            snprintf(s, sizeof s, "Cada poder é comprado uma vez");
+            snprintf(s, sizeof s, "%s", TR("Cada poder é comprado uma vez", "Cada poder se compra una sola vez"));
         txt(916, 628, 17, CINZA, 1, s);
     } else {
         uint32_t g = jogo_barras_ganhas(j);
         spr(S_BRILHO, 806, 70, 220, 220, 0x70FFD040);
         spr(S_ICONES + 21, 846, 110, 140, 140, 0xFFFFFFFF);
-        snprintf(s, sizeof s, "Barras de ouro: %u", (unsigned)j->barras);
+        snprintf(s, sizeof s, TR("Barras de ouro: %u", "Lingotes de oro: %u"), (unsigned)j->barras);
         sombra(916, 270, 34, OURO_TXT, 1, s);
-        snprintf(s, sizeof s, "Bônus permanente: +%u%% em todo o ouro", (unsigned)j->barras * 5);
+        snprintf(s, sizeof s, TR("Bônus permanente: +%u%% em todo o ouro", "Bono permanente: +%u%% en todo el oro"), (unsigned)j->barras * 5);
         txt(916, 316, 20, 0xFFFFFFFF, 1, s);
-        txt(916, 370, 18, CINZA, 1, "Recomece do zero e ganhe barras de ouro.");
-        txt(916, 396, 18, CINZA, 1, "Cada barra dá +5% para sempre.");
-        txt(916, 422, 18, CINZA, 1, "Conquistas e estatísticas são mantidas.");
-        snprintf(s, sizeof s, "Reiniciando agora você ganha: %u", (unsigned)g);
+        txt(916, 370, 18, CINZA, 1, TR("Recomece do zero e ganhe barras de ouro.", "Empieza de cero y gana lingotes de oro."));
+        txt(916, 396, 18, CINZA, 1, TR("Cada barra dá +5% para sempre.", "Cada lingote da +5% para siempre."));
+        txt(916, 422, 18, CINZA, 1, TR("Conquistas e estatísticas são mantidas.", "Logros y estadísticas se conservan."));
+        snprintf(s, sizeof s, TR("Reiniciando agora você ganha: %u", "Si reinicias ahora ganas: %u"), (unsigned)g);
         txt(916, 474, 22, g ? 0xFF70E070 : 0xFFE0605A, 1, s);
         caixa(716, 524, 400, 56, 12, g ? 0xFF5A3C70 : 0xFF322442);
         if (a->segurar_x > 0) caixa(716, 524, 400 * a->segurar_x / 2.0f, 56, 12, 0xFFD98A20);
-        if (g) txt(916, 540, 21, 0xFFFFFFFF, 1, "Segure X para fazer prestígio");
+        if (g) txt(916, 540, 21, 0xFFFFFFFF, 1, TR("Segure X para fazer prestígio", "Mantén X para hacer prestigio"));
         else {
             formatar(1e8, n, sizeof n);
-            snprintf(s, sizeof s, "Junte %s de ouro para liberar", n);
+            snprintf(s, sizeof s, TR("Junte %s de ouro para liberar", "Junta %s de oro para desbloquear"), n);
             txt(916, 541, 19, CINZA, 1, s);
         }
     }
@@ -492,27 +497,32 @@ static void tela_pausa(const App *a)
     char s[96], n[32];
     ret(-80, -60, 1440, 840, 0xC0000000);
     caixa(390, 90, 500, 540, 20, 0xFF221832);
-    sombra(640, 116, 44, OURO_TXT, 1, "PAUSA");
-    const char *op[5] = { "Continuar", "Salvar agora", j->efeitos ? "Sons: ligados" : "Sons: desligados",
-                          j->vibracao ? "Vibração: ligada" : "Vibração: desligada", "Salvar e sair" };
-    for (int i = 0; i < 5; i++) {
-        caixa(430, 178 + i * 54.0f, 420, 46, 12, i == a->pausa_sel ? 0xFFF5B82E : 0xFF3A2A4E);
-        txt(640, 188 + i * 54.0f, 23, i == a->pausa_sel ? 0xFF2A1800 : 0xFFFFFFFF, 1, op[i]);
+    sombra(640, 116, 44, OURO_TXT, 1, TR("PAUSA", "PAUSA"));
+    const char *op[6] = {
+        TR("Continuar", "Continuar"),
+        TR("Salvar agora", "Guardar ahora"),
+        j->efeitos ? TR("Sons: ligados", "Sonido: activado") : TR("Sons: desligados", "Sonido: desactivado"),
+        j->vibracao ? TR("Vibração: ligada", "Vibración: activada") : TR("Vibração: desligada", "Vibración: desactivada"),
+        TR("Idioma: Português", "Idioma: Español"),
+        TR("Salvar e sair", "Guardar y salir") };
+    for (int i = 0; i < 6; i++) {
+        caixa(430, 172 + i * 48.0f, 420, 42, 12, i == a->pausa_sel ? 0xFFF5B82E : 0xFF3A2A4E);
+        txt(640, 180 + i * 48.0f, 23, i == a->pausa_sel ? 0xFF2A1800 : 0xFFFFFFFF, 1, op[i]);
     }
     formatar(j->total_geral, n, sizeof n);
-    snprintf(s, sizeof s, "Ouro total: %s", n);
-    txt(640, 458, 20, CINZA, 1, s);
+    snprintf(s, sizeof s, TR("Ouro total: %s", "Oro total: %s"), n);
+    txt(640, 466, 20, CINZA, 1, s);
     formatar(j->cliques, n, sizeof n);
-    snprintf(s, sizeof s, "Cliques: %s", n);
-    txt(640, 488, 20, CINZA, 1, s);
-    snprintf(s, sizeof s, "Pepitas: %d   Prestígios: %u", (int)j->pepitas, (unsigned)j->prestigios);
+    snprintf(s, sizeof s, TR("Cliques: %s", "Clics: %s"), n);
+    txt(640, 492, 20, CINZA, 1, s);
+    snprintf(s, sizeof s, TR("Pepitas: %d   Prestígios: %u", "Pepitas: %d   Prestigios: %u"), (int)j->pepitas, (unsigned)j->prestigios);
     txt(640, 518, 20, CINZA, 1, s);
     int seg = (int)j->segundos;
-    snprintf(s, sizeof s, "Tempo de jogo: %dh %02dmin", seg / 3600, seg / 60 % 60);
-    txt(640, 548, 20, CINZA, 1, s);
+    snprintf(s, sizeof s, TR("Tempo de jogo: %dh %02dmin", "Tiempo de juego: %dh %02dmin"), seg / 3600, seg / 60 % 60);
+    txt(640, 544, 20, CINZA, 1, s);
     float x = 508;
-    botao(x, 584, "A", 0xFF3C9A3C, "Escolher", &x);
-    botao(x, 584, "B", 0xFFC0392B, "Voltar", &x);
+    botao(x, 584, "A", 0xFF3C9A3C, TR("Escolher", "Elegir"), &x);
+    botao(x, 584, "B", 0xFFC0392B, TR("Voltar", "Volver"), &x);
 }
 
 /* risco fino entre dois pontos */
@@ -583,7 +593,7 @@ static void tela_creditos(const App *a)
         float pulo = k < 0.7f ? k / 0.7f * 1.18f : 1.18f - (k - 0.7f) / 0.3f * 0.18f;  /* passa e volta */
         spr(S_BRILHO, 240, -40, 800, 800, alfa(0x80FFB428, k * sai));
         spr_rot(S_RAIOS, 640, 360, 900, a->t * 0.3f, alfa(0x50FFD860, k * sai));
-        txt(640, 220, 30, alfa(CINZA, k * sai), 1, "CRÉDITOS");
+        txt(640, 220, 30, alfa(CINZA, k * sai), 1, TR("CRÉDITOS", "CRÉDITOS"));
         float px = 150 * pulo + 1;
         sombra(640, 360 - px * 0.6f, px, alfa(OURO_TXT, sai), 1, "redzin");
         sombra(640, 500, 28, alfa(0xFFFFFFFF, k * sai), 1, "GOLD CLICKER");
@@ -593,18 +603,19 @@ static void tela_creditos(const App *a)
 
 void app_desenhar(const App *a)
 {
+    g_idioma = a->j.idioma;
     fundo(a);
     if (a->intro_t > 0) { tela_creditos(a); return; }
     lado_moeda(a);
     painel(a);
     float x = 56;
     botao(x, 672, "A", 0xFF3C9A3C, "", 0);
-    botao(x + 36, 672, "RT", 0xFF6A6478, "Clicar", &x);
-    botao(x, 672, "X", 0xFF2F6FD0, "Comprar", &x);
+    botao(x + 36, 672, "RT", 0xFF6A6478, TR("Clicar", "Clic"), &x);
+    botao(x, 672, "X", 0xFF2F6FD0, TR("Comprar", "Comprar"), &x);
     botao(x, 672, "Y", 0xFFC99A10, "Pepita", &x);
     botao(x, 672, "LB", 0xFF6A6478, "", 0);
-    botao(x + 46, 672, "RB", 0xFF6A6478, "Abas", &x);
-    botao(x, 672, "START", 0xFF6A6478, "Pausa", &x);
+    botao(x + 46, 672, "RB", 0xFF6A6478, TR("Abas", "Pestañas"), &x);
+    botao(x, 672, "START", 0xFF6A6478, TR("Pausa", "Pausa"), &x);
     if (a->aviso_t > 0) {
         float al = a->aviso_t > 0.4f ? 1 : a->aviso_t / 0.4f;
         caixa(70, 190, 460, 76, 14, alfa(0xF02A1C3C, al));
@@ -615,6 +626,6 @@ void app_desenhar(const App *a)
     if (a->salvo_t > 0) {                      /* por cima de tudo, no canto */
         float al = a->salvo_t > 0.4f ? 1 : a->salvo_t / 0.4f;
         caixa(1020, 668, 212, 36, 12, alfa(a->salvo_ok ? 0xF0245A30 : 0xF08A2A20, al));
-        txt(1126, 676, 19, alfa(0xFFFFFFFF, al), 1, a->salvo_ok ? "Jogo salvo" : "Erro ao salvar");
+        txt(1126, 676, 19, alfa(0xFFFFFFFF, al), 1, a->salvo_ok ? TR("Jogo salvo", "Partida guardada") : TR("Erro ao salvar", "Error al guardar"));
     }
 }

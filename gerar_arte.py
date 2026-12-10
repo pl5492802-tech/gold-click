@@ -191,7 +191,7 @@ for nome, im in [('BRANCO', branco), ('MOEDA', moeda()), ('RAIOS', raios()), ('B
 for i, f in enumerate(ICONES):
     sprites.append(('ICONE%d' % i, icone(f)))
 
-CHARS = [chr(c) for c in range(32, 127)] + list('ÁÀÂÃÉÊÍÓÔÕÚÇáàâãéêíóôõúç')
+CHARS = [chr(c) for c in range(32, 127)] + list('ÁÀÂÃÉÊÍÓÔÕÚÇáàâãéêíóôõúçÑñ¡¿Üü')
 TAMS = (22, 46)
 glifos = []
 for t in TAMS:
@@ -246,4 +246,3 @@ with open('sprites.h', 'w', encoding='utf-8') as h:
         h.write(' },\n')
     h.write('};\n#endif\n')
 print(W, H, len(saida))
-atlas.save('/tmp/claude-0/-home-claude/5ce7281a-7015-5cb0-941c-7f6be945ae0e/scratchpad/atlas.png')

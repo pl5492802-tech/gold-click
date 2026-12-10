@@ -3,48 +3,50 @@
 #include <string.h>
 #include "game.h"
 
+int g_idioma;
+
 const Gerador GER[NGER] = {
-    { "Peneira",          "Separa pó de ouro do rio",        15,     0.2 },
-    { "Garimpeiro",       "Cava ouro dia e noite",           100,    1 },
-    { "Carrinho de Mina", "Traz pedras cheias de ouro",      1100,   8 },
-    { "Escavadeira",      "Revira a montanha inteira",       12000,  47 },
-    { "Mina Profunda",    "Veios de ouro lá no fundo",       130000, 260 },
-    { "Refinaria",        "Derrete minério em ouro puro",    1.8e6,  1400 },
-    { "Banco de Ouro",    "Ouro que gera mais ouro",         3.3e7,  7800 },
-    { "Portal Dourado",   "Busca ouro em outro mundo",       6e8,    44000 },
+    { "Peneira",          "Separa pó de ouro do rio",        15,     0.2, "Tamiz", "Separa polvo de oro del río" },
+    { "Garimpeiro",       "Cava ouro dia e noite",           100,    1, "Minero", "Cava oro día y noche" },
+    { "Carrinho de Mina", "Traz pedras cheias de ouro",      1100,   8, "Vagoneta", "Trae piedras llenas de oro" },
+    { "Escavadeira",      "Revira a montanha inteira",       12000,  47, "Excavadora", "Remueve la montaña entera" },
+    { "Mina Profunda",    "Veios de ouro lá no fundo",       130000, 260, "Mina Profunda", "Vetas de oro allá en el fondo" },
+    { "Refinaria",        "Derrete minério em ouro puro",    1.8e6,  1400, "Refinería", "Funde mineral en oro puro" },
+    { "Banco de Ouro",    "Ouro que gera mais ouro",         3.3e7,  7800, "Banco de Oro", "Oro que genera más oro" },
+    { "Portal Dourado",   "Busca ouro em outro mundo",       6e8,    44000, "Portal Dorado", "Busca oro en otro mundo" },
 };
 
 const Poder POD[NPOD] = {
-    { "Picareta de Ferro",    "Clique vale o dobro",                 100 },
-    { "Luvas Ágeis",          "Combo chega até x4 (antes x2)",       500 },
-    { "Olho de Garimpeiro",   "Chance de crítico: 5% para 15%",      2000 },
-    { "Picareta de Aço",      "Clique vale o dobro",                 5000 },
-    { "Ímã de Pepitas",       "Pepitas aparecem 2x mais",            10000 },
-    { "Turno Dobrado",        "Produção automática +25%",            50000 },
-    { "Braço Mecânico",       "Segure A para clicar sozinho",        40000 },
-    { "Toque de Midas",       "Clique ganha +2% da produção",        250000 },
-    { "Picareta de Diamante", "Clique vale o triplo",                2e6 },
-    { "Dinamite",             "Produção automática +50%",            2e7 },
-    { "Trevo Dourado",        "Crítico vale x15 (antes x7)",         1e8 },
-    { "Broca a Laser",        "Produção automática x2",              2e9 },
+    { "Picareta de Ferro",    "Clique vale o dobro",                 100, "Pico de Hierro", "El clic vale el doble" },
+    { "Luvas Ágeis",          "Combo chega até x4 (antes x2)",       500, "Guantes Ágiles", "Combo llega hasta x4 (antes x2)" },
+    { "Olho de Garimpeiro",   "Chance de crítico: 5% para 15%",      2000, "Ojo de Minero", "Crítico: de 5% a 15%" },
+    { "Picareta de Aço",      "Clique vale o dobro",                 5000, "Pico de Acero", "El clic vale el doble" },
+    { "Ímã de Pepitas",       "Pepitas aparecem 2x mais",            10000, "Imán de Pepitas", "Pepitas salen 2x más" },
+    { "Turno Dobrado",        "Produção automática +25%",            50000, "Doble Turno", "Producción automática +25%" },
+    { "Braço Mecânico",       "Segure A para clicar sozinho",        40000, "Brazo Mecánico", "Mantén A para clic automático" },
+    { "Toque de Midas",       "Clique ganha +2% da produção",        250000, "Toque de Midas", "El clic gana +2% de la producción" },
+    { "Picareta de Diamante", "Clique vale o triplo",                2e6, "Pico de Diamante", "El clic vale el triple" },
+    { "Dinamite",             "Produção automática +50%",            2e7, "Dinamita", "Producción automática +50%" },
+    { "Trevo Dourado",        "Crítico vale x15 (antes x7)",         1e8, "Trébol Dorado", "Crítico vale x15 (antes x7)" },
+    { "Broca a Laser",        "Produção automática x2",              2e9, "Taladro Láser", "Producción automática x2" },
 };
 
 const Conquista CONQ[NCONQ] = {
-    { "Primeiro Brilho",   "Clique 1 vez" },
-    { "Dedo Quente",       "Clique 100 vezes" },
-    { "Dedo de Aço",       "Clique 1.000 vezes" },
-    { "Bolso Cheio",       "Junte 1.000 de ouro" },
-    { "Milionário",        "Junte 1 milhão de ouro" },
-    { "Bilionário",        "Junte 1 bilhão de ouro" },
-    { "Patrão",            "Tenha 10 garimpeiros" },
-    { "Império",           "Tenha 50 máquinas" },
-    { "Magnata",           "Tenha 150 máquinas" },
-    { "Sortudo",           "Acerte 50 críticos" },
-    { "Caçador",           "Pegue 1 pepita" },
-    { "Colecionador",      "Pegue 25 pepitas" },
-    { "Poderoso",          "Compre 6 poderes" },
-    { "Completo",          "Compre todos os poderes" },
-    { "Lingote",           "Faça 1 prestígio" },
+    { "Primeiro Brilho",   "Clique 1 vez", "Primer Brillo", "Haz clic 1 vez" },
+    { "Dedo Quente",       "Clique 100 vezes", "Dedo Caliente", "Haz clic 100 veces" },
+    { "Dedo de Aço",       "Clique 1.000 vezes", "Dedo de Acero", "Haz clic 1.000 veces" },
+    { "Bolso Cheio",       "Junte 1.000 de ouro", "Bolsillo Lleno", "Junta 1.000 de oro" },
+    { "Milionário",        "Junte 1 milhão de ouro", "Millonario", "Junta 1 millón de oro" },
+    { "Bilionário",        "Junte 1 bilhão de ouro", "Multimillonario", "Junta mil millones de oro" },
+    { "Patrão",            "Tenha 10 garimpeiros", "Patrón", "Ten 10 mineros" },
+    { "Império",           "Tenha 50 máquinas", "Imperio", "Ten 50 máquinas" },
+    { "Magnata",           "Tenha 150 máquinas", "Magnate", "Ten 150 máquinas" },
+    { "Sortudo",           "Acerte 50 críticos", "Afortunado", "Logra 50 críticos" },
+    { "Caçador",           "Pegue 1 pepita", "Cazador", "Atrapa 1 pepita" },
+    { "Colecionador",      "Pegue 25 pepitas", "Coleccionista", "Atrapa 25 pepitas" },
+    { "Poderoso",          "Compre 6 poderes", "Poderoso", "Compra 6 poderes" },
+    { "Completo",          "Compre todos os poderes", "Completo", "Compra todos los poderes" },
+    { "Lingote",           "Faça 1 prestígio", "Lingote", "Haz 1 prestigio" },
 };
 
 static float sorteio(Jogo *j)       /* 0..1 */
@@ -301,7 +303,7 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
     p32(&p, j->barras);
     p32(&p, j->prestigios);
     *p++ = j->efeitos;
-    *p++ = j->vibracao;
+    *p++ = (uint8_t)((j->vibracao ? 1 : 0) | (j->idioma ? 2 : 0));
     *p++ = j->macicas;
     p32(&p, soma(b, (int)(p - b)));
 }
@@ -321,7 +323,8 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
     j->barras = l32(&p);
     j->prestigios = l32(&p);
     j->efeitos = *p++ != 0;
-    j->vibracao = *p++ != 0;
+    j->idioma = (*p & 2) != 0;
+    j->vibracao = (*p++ & 1) != 0;
     j->macicas = versao >= 2 ? *p++ : 0;
     if (j->macicas > NMACICA) j->macicas = NMACICA;
     return 1;
@@ -329,11 +332,13 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
 
 void formatar(double v, char *s, int n)
 {
-    static const char *const suf[] = { "", " mil", " mi", " bi", " tri", " qua", " qui", " sex", " sep", " oct", " non", " dec" };
+    static const char *const suf_pt[] = { "", " mil", " mi", " bi", " tri", " qua", " qui", " sex", " sep", " oct", " non", " dec" };
+    static const char *const suf_es[] = { "", " mil", " M", " mil M", " B", " mil B", " T", " mil T", " C", " mil C", " Qn", " mil Qn" };
+    const char *const *suf = g_idioma ? suf_es : suf_pt;
     int k = 0;
     while (v >= 999.995 && k < 11) { v /= 1000; k++; }
     if (!k) snprintf(s, (size_t)n, "%d", (int)v);
-    else if (v >= 1e6) snprintf(s, (size_t)n, "MUITO%s", suf[k]);
+    else if (v >= 1e6) snprintf(s, (size_t)n, "%s%s", TR("MUITO", "MUCHO"), suf[k]);
     else {
         snprintf(s, (size_t)n, "%.*f%s", v < 10 ? 2 : v < 100 ? 1 : 0, v, suf[k]);
         for (char *c = s; *c; c++) if (*c == '.') *c = ',';

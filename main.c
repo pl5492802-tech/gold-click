@@ -8,32 +8,51 @@
 #include "xsdk/log.h"
 #include "xsdk/present.h"
 
-static const char *const caminhos[] = { "game:\\goldclicker.sav", "\\Device\\Harddisk0\\Partition1\\goldclicker.sav" };
+static const char *const caminhos[] = {
+    "game:\\goldclicker.sav", "game:\\goldclicker.bak",
+    "\\Device\\Harddisk0\\Partition1\\goldclicker.sav", "\\Device\\Harddisk0\\Partition1\\goldclicker.bak" };
+#define NCAMINHOS (sizeof caminhos / sizeof *caminhos)
 static App app;
 
-static void carregar(void)
+/* le todos os arquivos validos e fica com o mais recente (mais tempo de jogo) */
+static int carregar(void)
 {
-    for (unsigned i = 0; i < 2; i++) {
+    int achou = 0;
+    for (unsigned i = 0; i < NCAMINHOS; i++) {
         FILE *f = fopen(caminhos[i], "rb");
         if (!f) continue;
         uint8_t b[SAVE_TAM + 1];
         size_t n = fread(b, 1, sizeof b, f);
         fclose(f);
-        if (jogo_carregar(&app.j, b, (int)n)) return;
+        Jogo lido = app.j;
+        if (jogo_carregar(&lido, b, (int)n) && (!achou || lido.segundos > app.j.segundos)) {
+            app.j = lido;
+            achou = 1;
+        }
     }
+    return achou;
 }
 
-static void gravar(void)
+static int escrever(const char *caminho, const uint8_t b[SAVE_TAM])
+{
+    FILE *f = fopen(caminho, "wb");
+    if (!f) return 0;
+    size_t n = fwrite(b, 1, SAVE_TAM, f);
+    return fclose(f) == 0 && n == SAVE_TAM;
+}
+
+/* grava o arquivo e a copia reserva; se a pasta do jogo nao aceitar, tenta o HD */
+static int gravar(void)
 {
     uint8_t b[SAVE_TAM];
     jogo_serializar(&app.j, b);
-    for (unsigned i = 0; i < 2; i++) {
-        FILE *f = fopen(caminhos[i], "wb");
-        if (!f) continue;
-        size_t n = fwrite(b, 1, sizeof b, f);
-        if (fclose(f) == 0 && n == sizeof b) return;
+    for (unsigned i = 0; i < NCAMINHOS; i += 2) {
+        int ok = escrever(caminhos[i], b);
+        ok |= escrever(caminhos[i + 1], b);
+        if (ok) return 1;
     }
     xsdk_log_write("gold: nao conseguiu salvar");
+    return 0;
 }
 
 /* botoes do controle 1 no formato do jogo; o direcional analogico vale como o digital */
@@ -78,12 +97,14 @@ int main(void)
         return 1;
     }
     app_iniciar(&app, (uint32_t)xsdk_gpu_clock() | 1u);
-    carregar();
+    if (carregar()) app_carregado(&app);
     som_abrir();
 
     unsigned antes = ~0u;
     int gatilho = 0;
-    uint32_t vb_antes = 0;
+    XsdkPresentStats inicio;
+    xsdk_present_stats(&inicio);
+    uint32_t vb_antes = inicio.vblanks;
     float vibrando = 0, sem_gravar = 0;
     while (!app.sair) {
         /* o tempo anda pelos vblanks: um quadro atrasado nao atrasa o ouro */
@@ -92,6 +113,7 @@ int main(void)
         uint32_t passados = st.vblanks - vb_antes;
         vb_antes = st.vblanks;
         float dt = (passados < 1 || passados > 300 ? 1 : passados) / 60.0f;
+        if (app.intro_t > 0 && dt > 0.05f) dt = 0.05f;
 
         unsigned agora = ler(&gatilho);
         unsigned novo = agora & ~antes;
@@ -105,7 +127,7 @@ int main(void)
 
         sem_gravar += dt;
         if (app.gravar || sem_gravar >= 20.0f) {
-            gravar();
+            app_salvo(&app, gravar());
             app.gravar = 0;
             sem_gravar = 0;
         }

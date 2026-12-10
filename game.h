@@ -13,9 +13,15 @@ enum { P_FERRO, P_LUVA, P_PEPITA, P_ACO, P_IMA, P_TURNO, P_AUTO, P_MIDAS, P_DIAM
 enum { EV_CLIQUE = 1, EV_CRITICO = 2, EV_COMPRA = 4, EV_CONQUISTA = 8, EV_PEPITA_SURGIU = 16,
        EV_PEPITA = 32, EV_PRESTIGIO = 64, EV_NEGADO = 128 };
 
-typedef struct { const char *nome, *desc; double custo, producao; } Gerador;
-typedef struct { const char *nome, *desc; double custo; } Poder;
-typedef struct { const char *nome, *desc; } Conquista;
+typedef struct { const char *nome, *desc; double custo, producao; const char *nome_es, *desc_es; } Gerador;
+typedef struct { const char *nome, *desc; double custo; const char *nome_es, *desc_es; } Poder;
+typedef struct { const char *nome, *desc, *nome_es, *desc_es; } Conquista;
+
+/* idioma: 0 = portugues, 1 = espanhol */
+extern int g_idioma;
+#define TR(pt, es) (g_idioma ? (es) : (pt))
+#define NOME(t) TR((t).nome, (t).nome_es)
+#define DESC(t) TR((t).desc, (t).desc_es)
 extern const Gerador GER[NGER];
 extern const Poder POD[NPOD];
 extern const Conquista CONQ[NCONQ];
@@ -26,7 +32,7 @@ typedef struct {
     int ger[NGER];
     uint8_t pod[NPOD], conq[NCONQ];
     uint32_t barras, prestigios;
-    uint8_t efeitos, vibracao;
+    uint8_t efeitos, vibracao, idioma;   /* idioma vai gravado junto com a vibracao (bit 1) */
     uint8_t macicas;          /* barras do cofre: cada uma dobra o ouro, nao somem no prestigio */
     /* so durante o jogo */
     float combo;              /* 0..1, enche clicando */

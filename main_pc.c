@@ -126,6 +126,28 @@ static void testes(void)
     assert(jogo_comprar_gerador(&a, 0) && a.ger[0] == 1 && a.ouro == 0);
     a.total_run = 4e8;
     assert(jogo_prestigiar(&a) && a.barras == 2 && a.ger[0] == 0);
+    /* cofre */
+    jogo_novo(&a, 5);
+    a.ouro = 1e12;
+    assert(!jogo_comprar_macica(&a));
+    a.prestigios = 5;
+    double antes = jogo_por_clique(&a);
+    assert(jogo_comprar_macica(&a) && a.macicas == 1 && a.ouro == 1e12 - 1e9);
+    assert(jogo_por_clique(&a) == 2 * antes && jogo_custo_macica(&a) == 1e10);
+    a.total_run = 4e8;
+    assert(jogo_prestigiar(&a) && a.macicas == 1);
+    jogo_serializar(&a, buf);
+    jogo_novo(&b, 1);
+    assert(jogo_carregar(&b, buf, SAVE_TAM) && b.macicas == 1);
+    /* salvamento antigo (versao 1) continua abrindo */
+    uint8_t v1[SAVE_TAM_V1];
+    memcpy(v1, buf, SAVE_TAM_V1 - 4);
+    v1[7] = 1;
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < SAVE_TAM_V1 - 4; i++) h = (h ^ v1[i]) * 16777619u;
+    for (int i = 0; i < 4; i++) v1[SAVE_TAM_V1 - 4 + i] = (uint8_t)(h >> (24 - 8 * i));
+    jogo_novo(&b, 1);
+    assert(jogo_carregar(&b, v1, SAVE_TAM_V1) && b.macicas == 0 && b.prestigios == a.prestigios);
     puts("testes de regras e salvamento: ok");
 }
 
@@ -137,6 +159,15 @@ int main(void)
     equilibrio();
 
     app_iniciar(&a, 7);
+    for (int i = 0; i < (int)(INTRO_DUR * 60) - 2; i++) {
+        app_passo(&a, 0, 0, 1.0f / 60);
+        if (i % 4 == 0) { char nome[32]; snprintf(nome, sizeof nome, "pc/a%03d.ppm", i / 4); foto(&a, nome); }
+    }
+    assert(a.estourou);
+    app_iniciar(&a, 7);
+    quadros(&a, 40, 0, 0);
+    quadros(&a, 2, 0, C_A);
+    assert(a.intro_t <= 0 && a.j.cliques == 0);
     quadros(&a, 30, 0, 0);
     foto(&a, "pc/1.ppm");
     a.j.ouro = a.j.total_run = a.j.total_geral = 2.35e6;
@@ -159,7 +190,19 @@ int main(void)
     quadros(&a, 60, C_X, C_X);
     foto(&a, "pc/5.ppm");
     quadros(&a, 2, 0, C_START);
+    app_salvo(&a, 1);
     foto(&a, "pc/6.ppm");
+    a.pausa = 0;
+    a.salvo_t = a.aviso_t = 0;
+    a.aba = ABA_COFRE;
+    a.j.prestigios = 6; a.j.macicas = 2; a.j.ouro = 3.4e11; a.j.frenesi = 0;
+    quadros(&a, 2, 0, 0);
+    quadros(&a, 2, 0, C_X);
+    assert(a.j.macicas == 3);
+    quadros(&a, 200, 0, 0);
+    foto(&a, "pc/7.ppm");
+    a.j.prestigios = 2; a.j.macicas = 0;
+    foto(&a, "pc/8.ppm");
 
     /* martela botoes ao acaso para achar erros */
     app_iniciar(&a, 3);

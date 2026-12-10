@@ -11,12 +11,15 @@ A ou RT ........ clicar na moeda (alterne os dois para clicar mais rapido)
 Cima/baixo ..... escolher item        LB/RB ou esquerda/direita: trocar de aba
 X .............. comprar (no Prestigio: segurar 2 segundos)
 Y .............. pegar a pepita quando aparecer
-START .......... pausa (sons, vibracao, estatisticas, salvar e sair)
+START .......... pausa (sons, vibracao, idioma Portugues/Espanol, estatisticas, salvar e sair)
 
-O jogo salva sozinho a cada 20 s, na pausa e ao sair (goldclicker.sav na pasta do jogo).
+SALVAMENTO: sozinho a cada 20 s, na pausa e ao sair; ou START > "Salvar agora".
+Arquivos goldclicker.sav e .bak (reserva) na pasta do jogo. Aparece "Jogo salvo" no canto.
 Ele nao rende ouro com o console desligado.
 
 MEXER NO JOGO
+COFRE REAL: abre com 5 prestigios. Cada barra macica dobra o ouro e muda a moeda.
+
 game.c: precos, melhorias e conquistas    app.c: telas e controles
 gerar_arte.py: artes (roda no PC com Pillow e gera atlas.bin + sprites.h)
 pc/main_pc.c: teste no PC
