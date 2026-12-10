@@ -129,6 +129,7 @@ static float acaso(App *a)          /* 0..1, so para efeitos */
 void app_iniciar(App *a, uint32_t semente)
 {
     memset(a, 0, sizeof *a);
+    a->slot_ativo = -1;
     jogo_novo(&a->j, semente);
     a->intro_t = INTRO_DUR;
     a->intro_prox = 0.6f;
@@ -386,6 +387,19 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
     if (a->intro_t > 0) { abertura(a, novo, dt); return; }
     if (a->lobby) {                      /* o jogo segue rendendo atras do lobby */
         lobby_passo(a, novo, dt);
+        if (!a->lobby) {                 /* saiu do lobby: limpa o clique animado */
+            memset(a->flut, 0, sizeof a->flut);
+            a->aperto = 0; a->lobby_fase = 0;
+        } else {                         /* a mao bate na moeda e saem os +1 (so visual) */
+            float antes = a->lobby_fase;
+            a->lobby_fase += dt;
+            if (a->lobby_fase >= LOBBY_CICLO) a->lobby_fase -= LOBBY_CICLO * (int)(a->lobby_fase / LOBBY_CICLO);
+            if ((antes < LOBBY_BATE && a->lobby_fase >= LOBBY_BATE) || (a->lobby_fase < antes && LOBBY_BATE <= a->lobby_fase)) {
+                a->aperto = 1;
+                flutuar(a, 390 + acaso(a) * 70, 300 + acaso(a) * 30, "+1", 0);
+                flutuar(a, 480 + acaso(a) * 90, 335 + acaso(a) * 40, "+1", 0);
+            }
+        }
         unsigned ev = a->eventos;
         jogo_passo(&a->j, dt);
         a->eventos = ev | (a->j.eventos & ~(unsigned)EV_CONQUISTA);
@@ -1147,42 +1161,53 @@ static void tela_creditos(const App *a)
 }
 
 
+/* mundo mais evoluido do save: o ultimo mundo aberto (ouro < cristal < lava) */
+static int mundo_mais_evoluido(const Jogo *j)
+{
+    int m = 0;
+    for (int i = 1; i < 3; i++) if (jogo_mundo_aberto(j, i)) m = i;
+    return m;
+}
+
 static void tela_saves(const App *a)
 {
-    static const int imgs[3] = { S_MAPA_OURO, S_MAPA_CRISTAL, S_MAPA_LAVA };
-    static const uint32_t cores[3] = { 0xFFFFC040, 0xFF45B8FF, 0xFFFF6028 };
-    static const char *mundos[3] = { "Mundo da Moeda", "Mundo do Crystal", "Mundo de Lava" };
-    spr(S_MAPA_FUNDO, 0, 0, 1280, 720, 0xFFFFFFFF);
-    ret(0, 0, 1280, 720, 0x50080018);
-    txt(640, 54, 46, 0xFF3A1600, 1, TR("SELECIONAR SAVE", "SELECCIONAR PARTIDA"));
-    txt(640, 50, 46, 0xFFFFD45A, 1, TR("SELECIONAR SAVE", "SELECCIONAR PARTIDA"));
+    /* arte: a imagem do menu (arte/mapa_saves_*.png), sem distorcer; so o texto de tempo/dinheiro e desenhado aqui */
+    static const int barra[3] = { S_MAPA_SAVES_BARRA_OURO, S_MAPA_SAVES_BARRA_CRISTAL, S_MAPA_SAVES_BARRA_LAVA };
+    static const int mundo_img[3] = { S_MAPA_SAVES_MUNDO_OURO, S_MAPA_SAVES_MUNDO_CRISTAL, S_MAPA_SAVES_MUNDO_LAVA };
+    static const int titulo[3] = { S_MAPA_SAVES_TITULO1, S_MAPA_SAVES_TITULO2, S_MAPA_SAVES_TITULO3 };
+    static const int topo[3] = { 268, 446, 625 };      /* topo de cada barra na imagem original 1672x941 */
+    const float K = 1280.0f / 1672.0f;
+    float pulso = 0.5f + 0.5f * sinf(a->t * 3);
+    spr(S_MAPA_SAVES_FUNDO, 0, 0, 1280, 720, 0xFFFFFFFF);
     for (int i = 0; i < 3; i++) {
-        const Jogo *j = &a->saves[i];
-        int existe = a->save_existe[i], mundo = existe ? j->mundo : 0;
-        float y = 210 + i * 145.0f, x = 205, w = 870, h = 112;
-        uint32_t borda = i == a->save_sel ? 0xFFFFD044 : 0xFF9B671B;
-        caixa(x, y, w, h, 18, 0xFF170D12);
-        caixa(x + 4, y + 4, w - 8, h - 8, 15, i == a->save_sel ? 0xFF49301B : 0xFF281B20);
-        caixa(x + 8, y + 8, 330, h - 16, 12, borda);
-        spr(imgs[mundo], x + 13, y + 12, 320, h - 24, 0xFFFFFFFF);
-        ret(x + 337, y + 8, 3, h - 16, borda);
-        char linha[128], dinheiro[32];
+        /* o save em uso vem ao vivo do jogo; os outros, do ultimo arquivo lido */
+        int ativo = a->slot_ativo == i && a->save_existe[i];
+        const Jogo *j = ativo ? &a->j : &a->saves[i];
+        int existe = a->save_existe[i];
+        int mundo = existe ? mundo_mais_evoluido(j) : 0;
+        int sel = i == a->save_sel;
+        float t = (float)topo[i];
+        float bx = 268 * K, by = (t - 4) * K;
+        const Sprite *sb = &SPR[barra[mundo]], *st = &SPR[titulo[i]], *sm = &SPR[mundo_img[mundo]];
+        if (sel) spr(S_BRILHO, bx - 30, by - 22, sb->w + 60, sb->h + 44, alfa(0xFFFFC040, 0.35f + 0.25f * pulso));
+        spr(barra[mundo], bx, by, sb->w, sb->h, sel ? 0xFFFFFFFF : 0xFFA8A8A8);
+        spr(titulo[i], 940 * K, (t + 14) * K, st->w, st->h, sel ? 0xFFFFFFFF : 0xFFBBBBBB);
+        spr(mundo_img[mundo], 900 * K, (t + 76) * K, sm->w, sm->h, sel ? 0xFFFFFFFF : 0xFFBBBBBB);
+        char linha[96], din[32];
         if (existe) {
             double valor = mundo == 2 ? j->magma : mundo == 1 ? j->cristal : j->ouro;
-            formatar(valor, dinheiro, sizeof dinheiro);
-            snprintf(linha, sizeof linha, TR("Tempo: %dh %02dmin   Dinheiro: %s", "Tiempo: %dh %02dmin   Dinero: %s"),
-                     (int)j->segundos / 3600, (int)j->segundos / 60 % 60, dinheiro);
-        } else snprintf(linha, sizeof linha, "%s", TR("Novo jogo - Começa no Mundo da Moeda", "Nueva partida - Comienza en el Mundo de la Moneda"));
-        txt(805, y + 20, 32, 0xFFFFF1D2, 1, i == a->save_sel ? "Save selecionado" : (i == 0 ? "Save 1" : i == 1 ? "Save 2" : "Save 3"));
-        txt(805, y + 57, 23, cores[mundo], 1, existe ? mundos[mundo] : TR("Mundo da Moeda", "Mundo de la Moneda"));
-        txt(805, y + 86, 16, 0xFFE5D8C8, 1, linha);
-        if (i == a->save_sel) {
-            spr(S_BRILHO, x - 16, y - 14, w + 32, h + 28, 0x30FFD050);
-            caixa(x, y, w, h, 18, 0x00FFFFFF);
+            const char *moeda = mundo == 2 ? "Lava" : mundo == 1 ? TR("Cristal", "Cristal") : TR("Ouro", "Oro");
+            int seg = (int)j->segundos;
+            formatar(valor, din, sizeof din);
+            snprintf(linha, sizeof linha, TR("%dh %02dmin  |  %s: %s", "%dh %02dmin  |  %s: %s"), seg / 3600, seg / 60 % 60, moeda, din);
+        } else snprintf(linha, sizeof linha, "%s", TR("Novo jogo", "Nueva partida"));
+        txt(1078 * K, (t + 118) * K, 15, sel ? 0xFFFFF1D2 : 0xFFC8BCAC, 1, linha);
+        if (sel) {
+            float b = 5 * pulso, cy = by + sb->h / 2;
+            spr(S_MOEDA, bx - 46 - b, cy - 18, 36, 36, 0xFFFFFFFF);
+            spr(S_MOEDA, bx + sb->w + 10 + b, cy - 18, 36, 36, 0xFFFFFFFF);
         }
     }
-    botao(48, 660, "B", 0xFFC02B2B, TR("Voltar", "Volver"), 0);
-    botao(1010, 660, "A", 0xFF269A35, TR("Selecionar", "Seleccionar"), 0);
 }
 
 static void tela_lobby(const App *a)
@@ -1194,9 +1219,26 @@ static void tela_lobby(const App *a)
     static const float BY[4][2] = { { 302, 375 }, { 392, 459 }, { 472, 540 }, { 552, 620 } };
     const float BX0 = 683, BX1 = 1122;
     spr(S_MAPA_LOBBY_FUNDO, 0, 0, 1280, 720, 0xFFFFFFFF);
-    /* brilho pulsando por cima da moeda */
-    spr(S_BRILHO, 335 - 230, 446 - 230, 460, 460, alfa(0x50FFB428, 0.25f + 0.55f * pulso));
+    /* brilho pulsando atras da moeda */
+    spr(S_BRILHO, 335 - 230, 446 - 230, 460, 460, alfa(0x50FFB428, 0.25f + 0.55f * pulso + 0.35f * a->aperto));
     spr_rot(S_RAIOS, 335, 446, 520, t * 0.25f, 0x28FFD860);
+    /* a moeda do lobby afunda quando a mao bate e volta */
+    {
+        float lado = 262 * (1 - 0.07f * a->aperto);
+        spr(S_MAPA_LOBBY_MOEDA, 335 - lado / 2, 446 - lado / 2, lado, lado, 0xFFFFFFFF);
+        /* mao: espera, desce rapido ate a moeda, fica um instante e volta */
+        float p = a->lobby_fase, d;
+        if (p < LOBBY_BATE - 0.20f) d = 1;
+        else if (p < LOBBY_BATE) { float k = (p - (LOBBY_BATE - 0.20f)) / 0.20f; d = 1 - k * k; }
+        else if (p < LOBBY_BATE + 0.10f) d = 0;
+        else if (p < LOBBY_BATE + 0.35f) { float k = (p - (LOBBY_BATE + 0.10f)) / 0.25f; d = 1 - (1 - k) * (1 - k); }
+        else d = 1;
+        spr(S_MAPA_LOBBY_MAO, 414 + 26 * d, 505 + 30 * d, 66, 80, 0xFFFFFFFF);
+    }
+    for (int i = 0; i < NFLUT; i++) {      /* os +1 dourados que sobem */
+        const Flut *f = &a->flut[i];
+        if (f->vida > 0) sombra(f->x, f->y, 34, alfa(0xFFFFD23C, f->vida * 2), 1, f->s);
+    }
 
     /* botao escolhido: brilho dourado e moedinhas dos dois lados */
     int sel = a->lobby_sel;

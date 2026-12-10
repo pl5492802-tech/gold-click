@@ -10,6 +10,8 @@ enum { ABA_GARIMPO, ABA_PODERES, ABA_CONQUISTAS, ABA_PRESTIGIO, ABA_OFFLINE, ABA
 #define INTRO_DUR 7.5f     /* abertura */
 #define INTRO_ESTOURO 3.8f /* quando a moeda estoura */
 #define NFLUT 24
+#define LOBBY_CICLO 1.0f   /* um clique da mao no lobby a cada ciclo */
+#define LOBBY_BATE 0.55f   /* instante do ciclo em que a mao toca a moeda */
 
 typedef struct { float x, y, vx, vy, vida, tam; int tipo; } Part;
 typedef struct { float x, y, vida; int crit; char s[32]; } Flut;
@@ -35,6 +37,7 @@ typedef struct {
     uint32_t sorte;        /* sorteio dos efeitos visuais */
     unsigned eventos;      /* copia dos eventos deste quadro, para som e vibracao */
     int lobby, lobby_sel;  /* menu principal depois da abertura */
+    float lobby_fase;      /* relogio do clique animado da moeda no lobby (0..LOBBY_CICLO) */
     int tela_saves, save_sel, slot_ativo, slot_pedido;
     Jogo saves[3]; uint8_t save_existe[3];
     int lava_avisada;      /* ja mostrou o aviso do vulcao */
