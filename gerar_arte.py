@@ -167,10 +167,26 @@ ICONES = [peneira, garimpeiro, carrinho, escavadeira, mina, refinaria, banco, po
           picareta(FERRO), luva, olho, picareta((190, 225, 245)), ima, relogio, braco, midas,
           picareta((90, 225, 240)), dinamite, trevo, laser, trofeu, barra]
 
+def mao(n=128):
+    im, d = tela(n)
+    def bloco(b, r, cor): d.rounded_rectangle(S(*b), radius=r * K, fill=cor)
+    partes = [((40, 6, 62, 84), 11), ((60, 46, 80, 90), 10), ((78, 52, 97, 92), 9), ((94, 58, 112, 94), 9),
+              ((40, 62, 112, 108), 20), ((18, 62, 50, 82), 10), ((28, 70, 60, 102), 14)]
+    for b, r in partes: bloco((b[0] - 4, b[1] - 4, b[2] + 4, b[3] + 4), r + 4, (60, 40, 40))
+    for b, r in partes: bloco(b, r, (255, 244, 232))
+    for x in (61, 79, 95): d.line(P([(x, 62), (x, 80)]), fill=(190, 160, 150), width=3 * K)
+    bloco((46, 104, 108, 126), 6, (60, 40, 40)); bloco((50, 108, 104, 122), 4, (60, 110, 200))
+    return fim(im)
+
+def moeda_clara():
+    im = moeda()
+    cinza = im.convert('L').point(lambda v: max(0, min(255, int(25 + 230 * (max(0, v - 80) / 165.0) ** 1.05))))
+    return Image.merge('RGBA', (cinza, cinza, cinza, im.split()[3]))
+
 sprites = []
 branco = Image.new('RGBA', (8, 8), (255, 255, 255, 255))
 for nome, im in [('BRANCO', branco), ('MOEDA', moeda()), ('RAIOS', raios()), ('BRILHO', radial(128, 1.6)),
-                 ('PEPITA', pepita()), ('BOLA', bolinha()), ('CAIXA', caixa())]:
+                 ('PEPITA', pepita()), ('BOLA', bolinha()), ('CAIXA', caixa()), ('MAO', mao()), ('MOEDA_CLARA', moeda_clara())]:
     sprites.append((nome, im))
 for i, f in enumerate(ICONES):
     sprites.append(('ICONE%d' % i, icone(f)))
@@ -215,7 +231,7 @@ with open('sprites.h', 'w', encoding='utf-8') as h:
     h.write('/* gerado por gerar_arte.py */\n#ifndef SPRITES_H\n#define SPRITES_H\n#include <stdint.h>\n')
     h.write('#define ATLAS_W %d\n#define ATLAS_H %d\n' % (W, H))
     h.write('typedef struct { uint16_t x, y, w, h; } Sprite;\n')
-    h.write('enum { %s, S_ICONES, S_TOTAL = S_ICONES + %d };\n' % (', '.join('S_' + n for n, _ in sprites[:7]), len(ICONES)))
+    h.write('enum { %s, S_ICONES, S_TOTAL = S_ICONES + %d };\n' % (', '.join('S_' + n for n, _ in sprites[:9]), len(ICONES)))
     h.write('static const Sprite SPR[S_TOTAL] = {\n')
     for (n, im), p in zip(sprites, pos): h.write('    {%d,%d,%d,%d},\n' % (*p, *im.size))
     h.write('};\n#define NCHARS %d\n#define NTAMS 2\nstatic const uint16_t FONTE_PX[NTAMS] = {%d, %d};\n' % (len(CHARS), *TAMS))

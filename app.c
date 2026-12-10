@@ -10,17 +10,44 @@
 #define OURO_TXT 0xFFFFD23C
 #define CINZA 0xFFA9A3B5
 
-static float acaso(App *a)
+static const struct { const char *nome; uint32_t cor; } MOEDAS[NMACICA + 1] = {
+    { "Ouro", 0xFFFFFFFF }, { "Rubi", 0xFFFF5468 }, { "Esmeralda", 0xFF4CE884 }, { "Safira", 0xFF529CFF },
+    { "Ametista", 0xFFC274FF }, { "Diamante", 0xFFC4F8FF }, { "Platina", 0xFFEEEAFF }, { "Fogo", 0xFFFF7418 },
+    { "Obsidiana", 0xFF7A70A0 }, { "Solar", 0xFFFFF070 }, { "Cósmica", 0xFFFF80E0 },
+};
+
+/* desenha a moeda do nivel n; a Cosmica muda de cor sozinha */
+static void moeda(int n, float t, float x, float y, float lado, float al)
 {
-    uint32_t x = (uint32_t)(a->ipart * 2654435761u) ^ (uint32_t)(a->j.cliques * 7919) ^ (uint32_t)(a->t * 100000);
+    uint32_t cor = MOEDAS[n].cor;
+    if (n == NMACICA) {
+        uint32_t r = (uint32_t)(180 + 75 * sinf(t * 1.7f)), g = (uint32_t)(180 + 75 * sinf(t * 1.7f + 2.1f));
+        uint32_t b = (uint32_t)(180 + 75 * sinf(t * 1.7f + 4.2f));
+        cor = 0xFF000000 | r << 16 | g << 8 | b;
+    }
+    if (al < 0) al = 0;
+    if (al > 1) al = 1;
+    cor = (cor & 0xFFFFFF) | (uint32_t)(255 * al) << 24;
+    spr(n ? S_MOEDA_CLARA : S_MOEDA, x, y, lado, lado, cor);
+    if (n)      /* reflexo branco, para a moeda colorida parecer metal ou pedra */
+        spr(S_BRILHO, x + lado * 0.08f, y + lado * 0.04f, lado * 0.55f, lado * 0.55f,
+            0x00FFFFFF | (uint32_t)(150 * al) << 24);
+}
+
+static float acaso(App *a)          /* 0..1, so para efeitos */
+{
+    uint32_t x = a->sorte ? a->sorte : 0x9E3779B9u;
     x ^= x << 13; x ^= x >> 17; x ^= x << 5;
-    return (float)(x % 1000) / 1000.0f;
+    a->sorte = x;
+    return (float)(x >> 8) / 16777216.0f;
 }
 
 void app_iniciar(App *a, uint32_t semente)
 {
     memset(a, 0, sizeof *a);
     jogo_novo(&a->j, semente);
+    a->intro_t = INTRO_DUR;
+    a->intro_prox = 0.6f;
 }
 
 static void flutuar(App *a, float x, float y, const char *s, int crit)
@@ -49,6 +76,17 @@ static void avisar(App *a, const char *t, const char *t2)
     snprintf(a->aviso, sizeof a->aviso, "%s", t);
     snprintf(a->aviso2, sizeof a->aviso2, "%s", t2);
     a->aviso_t = 3.5f;
+}
+
+void app_salvo(App *a, int ok)
+{
+    a->salvo_ok = ok;
+    a->salvo_t = ok ? 2.5f : 6.0f;
+}
+
+void app_carregado(App *a)
+{
+    avisar(a, "JOGO CARREGADO", "Continuando de onde você parou");
 }
 
 static void clicar(App *a)
@@ -83,20 +121,74 @@ static void mover(App *a, int d)
 static void pausa(App *a, unsigned novo)
 {
     if (novo & (C_START | C_B)) { a->pausa = 0; a->gravar = 1; return; }
-    if (novo & C_CIMA) a->pausa_sel = (a->pausa_sel + 3) % 4;
-    if (novo & C_BAIXO) a->pausa_sel = (a->pausa_sel + 1) % 4;
+    if (novo & C_CIMA) a->pausa_sel = (a->pausa_sel + 4) % 5;
+    if (novo & C_BAIXO) a->pausa_sel = (a->pausa_sel + 1) % 5;
     if (!(novo & C_A)) return;
     if (a->pausa_sel == 0) a->pausa = 0;
-    else if (a->pausa_sel == 1) a->j.efeitos ^= 1;
-    else if (a->pausa_sel == 2) a->j.vibracao ^= 1;
+    else if (a->pausa_sel == 1) { }               /* salvar agora: so o pedido abaixo */
+    else if (a->pausa_sel == 2) a->j.efeitos ^= 1;
+    else if (a->pausa_sel == 3) a->j.vibracao ^= 1;
     else a->sair = 1;
     a->gravar = 1;
+}
+
+static void animar(App *a, float dt)
+{
+    a->aperto -= dt * 7; if (a->aperto < 0) a->aperto = 0;
+    a->tremor -= dt * 4; if (a->tremor < 0) a->tremor = 0;
+    a->aviso_t -= dt;
+    for (int i = 0; i < NPART; i++) {
+        Part *p = &a->part[i];
+        if (p->vida <= 0) continue;
+        p->vida -= dt;
+        p->vy += 900 * dt;
+        p->x += p->vx * dt;
+        p->y += p->vy * dt;
+    }
+    for (int i = 0; i < NFLUT; i++)
+        if (a->flut[i].vida > 0) { a->flut[i].vida -= dt * 1.1f; a->flut[i].y -= 80 * dt; }
+}
+
+/* abertura: a moeda leva cliques cada vez mais rapidos, racha e estoura */
+static void abertura(App *a, unsigned novo, float dt)
+{
+    a->intro_t -= dt;
+    float t = INTRO_DUR - a->intro_t;
+    if (t > 0.5f && (novo & (C_A | C_START))) { a->intro_t = 0; }
+    if (a->intro_t <= 0) {                 /* limpa os efeitos antes do jogo */
+        memset(a->part, 0, sizeof a->part);
+        memset(a->flut, 0, sizeof a->flut);
+        a->aperto = a->tremor = 0;
+        return;
+    }
+    if (!a->estourou && t >= INTRO_ESTOURO) {
+        a->estourou = 1;
+        a->eventos = EV_PRESTIGIO | EV_PEPITA;      /* som e vibracao */
+        memset(a->flut, 0, sizeof a->flut);
+        espalhar(a, 640, 320, 100, 0);
+        espalhar(a, 640, 320, 40, 1);
+        for (int i = 0; i < NPART; i++) {
+            Part *p = &a->part[i];
+            p->vx *= 2.2f; p->vy *= 1.8f; p->tam *= 2.0f; p->vida += 0.8f;
+        }
+    } else if (!a->estourou && t >= a->intro_prox) {
+        float k = t / INTRO_ESTOURO;
+        a->intro_prox = t + 0.46f - 0.40f * k;
+        a->aperto = 1;
+        a->tremor = k;
+        a->eventos = EV_CLIQUE;
+        espalhar(a, 640, 320, 3 + (int)(k * 5), 0);
+        flutuar(a, 500 + acaso(a) * 280, 170 + acaso(a) * 90, "+1", 0);
+    }
+    animar(a, dt);
 }
 
 void app_passo(App *a, unsigned seg, unsigned novo, float dt)
 {
     a->t += dt;
     a->eventos = 0;
+    a->salvo_t -= dt;
+    if (a->intro_t > 0) { abertura(a, novo, dt); return; }
     if (a->pausa) { pausa(a, novo); return; }
     if (novo & C_START) { a->pausa = 1; a->pausa_sel = 0; a->gravar = 1; return; }
 
@@ -121,6 +213,13 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
     if (novo & C_X) {
         if (a->aba == ABA_GARIMPO) jogo_comprar_gerador(&a->j, a->sel[ABA_GARIMPO]);
         if (a->aba == ABA_PODERES) jogo_comprar_poder(&a->j, a->sel[ABA_PODERES]);
+        if (a->aba == ABA_COFRE && jogo_comprar_macica(&a->j)) {
+            char s[96];
+            snprintf(s, sizeof s, "Moeda de %s liberada. Ouro x2!", MOEDAS[a->j.macicas].nome);
+            avisar(a, "BARRA MACIÇA!", s);
+            espalhar(a, MX, MY, 60, 0);
+            a->gravar = 1;
+        }
         if (a->aba == ABA_PRESTIGIO && !jogo_barras_ganhas(&a->j)) a->j.eventos |= EV_NEGADO;
     }
     if (a->aba == ABA_PRESTIGIO && (seg & C_X) && jogo_barras_ganhas(&a->j)) {
@@ -128,7 +227,8 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
             jogo_prestigiar(&a->j);
             a->segurar_x = -1000;   /* so de novo depois de soltar */
             a->gravar = 1;
-            avisar(a, "PRESTÍGIO!", "Suas barras de ouro aumentam tudo");
+            if (a->j.prestigios == PRESTIGIOS_COFRE) avisar(a, "COFRE REAL LIBERADO!", "Veja a nova aba Cofre");
+            else avisar(a, "PRESTÍGIO!", "Suas barras de ouro aumentam tudo");
             espalhar(a, MX, MY, 60, 0);
         }
     } else a->segurar_x = 0;
@@ -149,19 +249,7 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
     if (a->eventos & EV_CONQUISTA)
         avisar(a, "CONQUISTA DESBLOQUEADA", CONQ[a->j.ultima_conquista].nome);
 
-    a->aperto -= dt * 7; if (a->aperto < 0) a->aperto = 0;
-    a->tremor -= dt * 4; if (a->tremor < 0) a->tremor = 0;
-    a->aviso_t -= dt;
-    for (int i = 0; i < NPART; i++) {
-        Part *p = &a->part[i];
-        if (p->vida <= 0) continue;
-        p->vida -= dt;
-        p->vy += 900 * dt;
-        p->x += p->vx * dt;
-        p->y += p->vy * dt;
-    }
-    for (int i = 0; i < NFLUT; i++)
-        if (a->flut[i].vida > 0) { a->flut[i].vida -= dt * 1.1f; a->flut[i].y -= 80 * dt; }
+    animar(a, dt);
 }
 
 /* ---------- desenho ---------- */
@@ -231,13 +319,13 @@ static void lado_moeda(const App *a)
 
     float lado = 330 * (1 - 0.07f * a->aperto) + sinf(a->t * 2.2f) * 4;
     spr(S_BOLA, MX - lado * 0.42f, MY + lado * 0.40f, lado * 0.84f, lado * 0.2f, 0x60000000);
-    spr(S_MOEDA, MX - lado / 2 + tx, MY - lado / 2, lado, lado, 0xFFFFFFFF);
+    moeda(j->macicas, a->t, MX - lado / 2 + tx, MY - lado / 2, lado, 1);
 
     for (int i = 0; i < NPART; i++) {
         const Part *p = &a->part[i];
         if (p->vida <= 0) continue;
-        spr(p->tipo ? S_PEPITA : S_MOEDA, p->x - p->tam / 2, p->y - p->tam / 2, p->tam, p->tam,
-            alfa(0xFFFFFFFF, p->vida * 2.5f));
+        if (p->tipo) spr(S_PEPITA, p->x - p->tam / 2, p->y - p->tam / 2, p->tam, p->tam, alfa(0xFFFFFFFF, p->vida * 2.5f));
+        else moeda(j->macicas, a->t, p->x - p->tam / 2, p->y - p->tam / 2, p->tam, p->vida * 2.5f);
     }
     for (int i = 0; i < NFLUT; i++) {
         const Flut *f = &a->flut[i];
@@ -283,18 +371,60 @@ static void preco(float y, double custo, int pode)
     spr(S_MOEDA, 1204 - w - 28, y + 2, 22, 22, 0xFFFFFFFF);
 }
 
+static void cofre(const App *a)
+{
+    const Jogo *j = &a->j;
+    char s[128], n[32];
+    sombra(916, 96, 34, OURO_TXT, 1, "COFRE REAL");
+    if (!jogo_cofre_aberto(j)) {
+        spr(S_ICONES + 21, 836, 180, 160, 160, 0xFF50485C);
+        txt(916, 370, 24, 0xFFFFFFFF, 1, "Trancado");
+        snprintf(s, sizeof s, "Faça %d prestígios para abrir", PRESTIGIOS_COFRE);
+        txt(916, 412, 20, CINZA, 1, s);
+        snprintf(s, sizeof s, "Você tem %u de %d", (unsigned)j->prestigios, PRESTIGIOS_COFRE);
+        txt(916, 448, 22, 0xFFE0605A, 1, s);
+        return;
+    }
+    /* pilha das barras: 4, 3, 2 e 1 */
+    int k = 0;
+    for (int linha = 0; linha < 4; linha++)
+        for (int c = 0; c < 4 - linha; c++, k++)
+            spr(S_ICONES + 21, 916 - (4 - linha) * 41.0f + c * 82, 270 - linha * 36.0f, 80, 80,
+                k < j->macicas ? 0xFFFFFFFF : 0x30FFFFFF);
+    snprintf(s, sizeof s, "Barras maciças: %d de %d  |  ouro x%u", j->macicas, NMACICA, 1u << j->macicas);
+    txt(916, 364, 20, 0xFFFFFFFF, 1, s);
+    snprintf(s, sizeof s, "Moeda atual: %s", MOEDAS[j->macicas].nome);
+    txt(916, 394, 18, CINZA, 1, s);
+    if (j->macicas >= NMACICA) {
+        moeda(NMACICA, a->t, 846, 440, 140, 1);
+        txt(916, 600, 22, OURO_TXT, 1, "Cofre completo!");
+        return;
+    }
+    txt(916, 436, 18, CINZA, 1, "Próxima moeda");
+    moeda(j->macicas + 1, a->t, 756, 462, 80, 1);
+    txt(852, 474, 26, 0xFFFFFFFF, 0, MOEDAS[j->macicas + 1].nome);
+    txt(852, 510, 18, CINZA, 0, "Dobra todo o ouro para sempre");
+    int pode = j->ouro >= jogo_custo_macica(j);
+    caixa(716, 562, 400, 56, 12, pode ? 0xFF5A3C70 : 0xFF322442);
+    formatar(jogo_custo_macica(j), n, sizeof n);
+    snprintf(s, sizeof s, "X: comprar por %s", n);
+    txt(916, 578, 21, pode ? 0xFFFFFFFF : 0xFFE0605A, 1, s);
+}
+
 static void painel(const App *a)
 {
     const Jogo *j = &a->j;
-    static const char *const abas[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio" };
+    static const char *const abas[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio", "Cofre" };
     char s[128], n[32];
     caixa(600, 24, 632, 636, 16, 0xD0160F20);
     for (int i = 0; i < NABAS; i++) {
-        caixa(614 + i * 152, 36, 148, 40, 10, i == a->aba ? 0xFFF5B82E : 0xFF322442);
-        txt(688 + i * 152, 45, 19, i == a->aba ? 0xFF2A1800 : 0xFFD8D0E4, 1, abas[i]);
+        caixa(612 + i * 122, 36, 118, 40, 10, i == a->aba ? 0xFFF5B82E : 0xFF322442);
+        txt(671 + i * 122, 46, 17, i == a->aba ? 0xFF2A1800 : 0xFFD8D0E4, 1, abas[i]);
     }
     int n_lin = linhas(a->aba), r = a->rolagem[a->aba], sel = a->sel[a->aba];
-    if (a->aba != ABA_PRESTIGIO) {
+    if (a->aba == ABA_COFRE) {
+        cofre(a);
+    } else if (a->aba != ABA_PRESTIGIO) {
         for (int k = 0; k < VISIVEIS && r + k < n_lin; k++) {
             int i = r + k;
             float y = 88 + k * 76.0f;
@@ -363,11 +493,11 @@ static void tela_pausa(const App *a)
     ret(-80, -60, 1440, 840, 0xC0000000);
     caixa(390, 90, 500, 540, 20, 0xFF221832);
     sombra(640, 116, 44, OURO_TXT, 1, "PAUSA");
-    const char *op[4] = { "Continuar", j->efeitos ? "Sons: ligados" : "Sons: desligados",
+    const char *op[5] = { "Continuar", "Salvar agora", j->efeitos ? "Sons: ligados" : "Sons: desligados",
                           j->vibracao ? "Vibração: ligada" : "Vibração: desligada", "Salvar e sair" };
-    for (int i = 0; i < 4; i++) {
-        caixa(430, 192 + i * 62.0f, 420, 52, 12, i == a->pausa_sel ? 0xFFF5B82E : 0xFF3A2A4E);
-        txt(640, 205 + i * 62.0f, 23, i == a->pausa_sel ? 0xFF2A1800 : 0xFFFFFFFF, 1, op[i]);
+    for (int i = 0; i < 5; i++) {
+        caixa(430, 178 + i * 54.0f, 420, 46, 12, i == a->pausa_sel ? 0xFFF5B82E : 0xFF3A2A4E);
+        txt(640, 188 + i * 54.0f, 23, i == a->pausa_sel ? 0xFF2A1800 : 0xFFFFFFFF, 1, op[i]);
     }
     formatar(j->total_geral, n, sizeof n);
     snprintf(s, sizeof s, "Ouro total: %s", n);
@@ -385,9 +515,86 @@ static void tela_pausa(const App *a)
     botao(x, 584, "B", 0xFFC0392B, "Voltar", &x);
 }
 
+/* risco fino entre dois pontos */
+static void risco(float x0, float y0, float x1, float y1, float esp, uint32_t cor)
+{
+    float dx = x1 - x0, dy = y1 - y0, c = sqrtf(dx * dx + dy * dy);
+    if (c < 0.5f) return;
+    float nx = -dy / c * esp / 2, ny = dx / c * esp / 2;
+    const float p[4][2] = { { x0 + nx, y0 + ny }, { x1 + nx, y1 + ny }, { x0 - nx, y0 - ny }, { x1 - nx, y1 - ny } };
+    const Sprite *b = &SPR[S_BRANCO];
+    gfx_quad(p, (b->x + 3.0f) / ATLAS_W, (b->y + 3.0f) / ATLAS_H,
+             (b->x + 5.0f) / ATLAS_W, (b->y + 5.0f) / ATLAS_H, cor);
+}
+
+/* rachaduras que crescem do centro conforme k vai de 0 a 1 */
+static void rachaduras(float cx, float cy, float raio, float k)
+{
+    for (int r = 0; r < 7; r++) {
+        float ang = r * 0.8976f + 0.35f, x = cx, y = cy;
+        float ate = (k - r * 0.04f) * 5.0f;
+        for (int s = 0; s < 4 && ate > s; s++) {
+            float a = ang + ((r + s) % 2 ? 0.45f : -0.45f);
+            float c = raio * 0.23f * (ate - s < 1 ? ate - s : 1);
+            float nx = x + cosf(a) * c, ny = y + sinf(a) * c;
+            float esp = 9.0f - s * 1.8f;
+            risco(x, y, nx, ny, esp + 4, 0xFF6E4208);
+            risco(x, y, nx, ny, esp * 0.45f, 0xFFFFFBE0);
+            x = nx; y = ny;
+        }
+    }
+}
+
+static void tela_creditos(const App *a)
+{
+    float t = INTRO_DUR - a->intro_t;
+    float sai = a->intro_t < 0.5f ? a->intro_t / 0.5f : 1;
+    float entra = t < 0.4f ? t / 0.4f : 1;
+
+    if (!a->estourou) {
+        float k = (t - 0.6f) / (INTRO_ESTOURO - 0.6f);
+        if (k < 0) k = 0;
+        float lado = (300 + 110 * k * k) * (1 - 0.09f * a->aperto);
+        float x = 640 + sinf(a->t * 95) * 14 * k * k, y = 320 + cosf(a->t * 77) * 10 * k * k;
+        spr(S_BRILHO, x - lado, y - lado, lado * 2, lado * 2, alfa(0x50FFB428, entra * (1 + k)));
+        spr_rot(S_RAIOS, x, y, 560, a->t * (0.2f + k), alfa(0x30FFD860, entra));
+        uint32_t cor = 0xFF000000 | 0xFF0000 | (uint32_t)(255 - 70 * k * k) << 8 | (uint32_t)(255 - 120 * k * k);
+        spr(S_MOEDA, x - lado / 2, y - lado / 2, lado, lado, alfa(cor, entra));
+        rachaduras(x, y, lado / 2, (k - 0.4f) / 0.6f);
+        float recuo = 34 * (1 - a->aperto);         /* a mao bate e volta */
+        spr(S_MAO, x + 20 + recuo, y + 30 + recuo, 150, 150, alfa(0xFFFFFFFF, entra));
+        sombra(640, 600, 34, alfa(OURO_TXT, entra), 1, "GOLD CLICKER");
+    }
+
+    for (int i = 0; i < NPART; i++) {
+        const Part *p = &a->part[i];
+        if (p->vida <= 0) continue;
+        spr(p->tipo ? S_PEPITA : S_MOEDA, p->x - p->tam / 2, p->y - p->tam / 2, p->tam, p->tam,
+            alfa(0xFFFFFFFF, p->vida * 2.5f * sai));
+    }
+    for (int i = 0; i < NFLUT; i++) {
+        const Flut *f = &a->flut[i];
+        if (f->vida > 0) sombra(f->x, f->y, 34, alfa(0xFFFFFFFF, f->vida * 2), 1, f->s);
+    }
+
+    if (a->estourou) {
+        float d = t - INTRO_ESTOURO;
+        float k = d / 0.45f > 1 ? 1 : d / 0.45f;
+        float pulo = k < 0.7f ? k / 0.7f * 1.18f : 1.18f - (k - 0.7f) / 0.3f * 0.18f;  /* passa e volta */
+        spr(S_BRILHO, 240, -40, 800, 800, alfa(0x80FFB428, k * sai));
+        spr_rot(S_RAIOS, 640, 360, 900, a->t * 0.3f, alfa(0x50FFD860, k * sai));
+        txt(640, 220, 30, alfa(CINZA, k * sai), 1, "CRÉDITOS");
+        float px = 150 * pulo + 1;
+        sombra(640, 360 - px * 0.6f, px, alfa(OURO_TXT, sai), 1, "redzin");
+        sombra(640, 500, 28, alfa(0xFFFFFFFF, k * sai), 1, "GOLD CLICKER");
+        if (d < 0.5f) ret(-80, -60, 1440, 840, alfa(0xFFFFFFFF, 1 - d / 0.5f));    /* clarao */
+    }
+}
+
 void app_desenhar(const App *a)
 {
     fundo(a);
+    if (a->intro_t > 0) { tela_creditos(a); return; }
     lado_moeda(a);
     painel(a);
     float x = 56;
@@ -405,4 +612,9 @@ void app_desenhar(const App *a)
         txt(300, 234, 18, alfa(0xFFFFFFFF, al), 1, a->aviso2);
     }
     if (a->pausa) tela_pausa(a);
+    if (a->salvo_t > 0) {                      /* por cima de tudo, no canto */
+        float al = a->salvo_t > 0.4f ? 1 : a->salvo_t / 0.4f;
+        caixa(1020, 668, 212, 36, 12, alfa(a->salvo_ok ? 0xF0245A30 : 0xF08A2A20, al));
+        txt(1126, 676, 19, alfa(0xFFFFFFFF, al), 1, a->salvo_ok ? "Jogo salvo" : "Erro ao salvar");
+    }
 }

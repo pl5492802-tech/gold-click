@@ -6,6 +6,8 @@
 #define NGER 8        /* geradores (producao automatica) */
 #define NPOD 12       /* poderes (compra unica) */
 #define NCONQ 15      /* conquistas */
+#define NMACICA 10    /* barras macicas do Cofre Real */
+#define PRESTIGIOS_COFRE 5
 
 enum { P_FERRO, P_LUVA, P_PEPITA, P_ACO, P_IMA, P_TURNO, P_AUTO, P_MIDAS, P_DIAMANTE, P_DINAMITE, P_SORTE, P_LASER };
 enum { EV_CLIQUE = 1, EV_CRITICO = 2, EV_COMPRA = 4, EV_CONQUISTA = 8, EV_PEPITA_SURGIU = 16,
@@ -25,6 +27,7 @@ typedef struct {
     uint8_t pod[NPOD], conq[NCONQ];
     uint32_t barras, prestigios;
     uint8_t efeitos, vibracao;
+    uint8_t macicas;          /* barras do cofre: cada uma dobra o ouro, nao somem no prestigio */
     /* so durante o jogo */
     float combo;              /* 0..1, enche clicando */
     float pepita_t;           /* tempo ate surgir a proxima */
@@ -48,12 +51,16 @@ float  jogo_mult_combo(const Jogo *j);
 double jogo_custo_gerador(const Jogo *j, int i);
 int    jogo_comprar_gerador(Jogo *j, int i);
 int    jogo_comprar_poder(Jogo *j, int i);
+int    jogo_cofre_aberto(const Jogo *j);
+double jogo_custo_macica(const Jogo *j);
+int    jogo_comprar_macica(Jogo *j);
 int    jogo_pegar_pepita(Jogo *j);
 uint32_t jogo_barras_ganhas(const Jogo *j);   /* quantas um prestigio daria agora */
 int    jogo_prestigiar(Jogo *j);
 
 /* salvamento: formato fixo, big-endian, com soma de verificacao */
-#define SAVE_TAM (8 + 7 * 8 + NGER * 4 + NPOD + NCONQ + 4 + 4 + 2 + 4)
+#define SAVE_TAM_V1 (8 + 7 * 8 + NGER * 4 + NPOD + NCONQ + 4 + 4 + 2 + 4)   /* sem o cofre */
+#define SAVE_TAM (SAVE_TAM_V1 + 1)
 void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM]);
 int  jogo_carregar(Jogo *j, const uint8_t *b, int n);   /* 1 se o arquivo vale */
 

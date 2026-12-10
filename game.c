@@ -73,7 +73,7 @@ static double bonus_geral(const Jogo *j)
 {
     int n = 0;
     for (int i = 0; i < NCONQ; i++) n += j->conq[i];
-    return (1.0 + 0.01 * n) * (1.0 + 0.05 * j->barras) * (j->frenesi > 0 ? 7.0 : 1.0);
+    return (1.0 + 0.01 * n) * (1.0 + 0.05 * j->barras) * (j->frenesi > 0 ? 7.0 : 1.0) * (double)(1u << j->macicas);
 }
 
 /* cada gerador dobra ao chegar em 25, 50, 100 e 200 unidades */
@@ -233,6 +233,28 @@ int jogo_prestigiar(Jogo *j)
     return 1;
 }
 
+int jogo_cofre_aberto(const Jogo *j)
+{
+    return j->macicas > 0 || j->prestigios >= PRESTIGIOS_COFRE;
+}
+
+double jogo_custo_macica(const Jogo *j)
+{
+    double c = 1e9;
+    for (int i = 0; i < j->macicas; i++) c *= 10;
+    return c;
+}
+
+int jogo_comprar_macica(Jogo *j)
+{
+    double c = jogo_custo_macica(j);
+    if (!jogo_cofre_aberto(j) || j->macicas >= NMACICA || j->ouro < c) { j->eventos |= EV_NEGADO; return 0; }
+    j->ouro -= c;
+    j->macicas++;
+    j->eventos |= EV_PRESTIGIO;
+    return 1;
+}
+
 /* ---------- salvamento ---------- */
 static void p32(uint8_t **b, uint32_t v)
 {
@@ -270,7 +292,7 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
 {
     uint8_t *p = b;
     p32(&p, 0x474F4C44u);          /* "GOLD" */
-    p32(&p, 1);
+    p32(&p, 2);
     pd(&p, j->ouro); pd(&p, j->total_run); pd(&p, j->total_geral);
     pd(&p, j->cliques); pd(&p, j->criticos); pd(&p, j->pepitas); pd(&p, j->segundos);
     for (int i = 0; i < NGER; i++) p32(&p, (uint32_t)j->ger[i]);
@@ -280,14 +302,17 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
     p32(&p, j->prestigios);
     *p++ = j->efeitos;
     *p++ = j->vibracao;
+    *p++ = j->macicas;
     p32(&p, soma(b, (int)(p - b)));
 }
 
 int jogo_carregar(Jogo *j, const uint8_t *b, int n)
 {
-    if (n != SAVE_TAM) return 0;
-    const uint8_t *p = b, *fim = b + SAVE_TAM - 4;
-    if (l32(&p) != 0x474F4C44u || l32(&p) != 1 || l32(&fim) != soma(b, SAVE_TAM - 4)) return 0;
+    if (n != SAVE_TAM && n != SAVE_TAM_V1) return 0;
+    const uint8_t *p = b, *fim = b + n - 4;
+    if (l32(&p) != 0x474F4C44u) return 0;
+    uint32_t versao = l32(&p);
+    if (versao != (n == SAVE_TAM ? 2u : 1u) || l32(&fim) != soma(b, n - 4)) return 0;
     j->ouro = ld(&p); j->total_run = ld(&p); j->total_geral = ld(&p);
     j->cliques = ld(&p); j->criticos = ld(&p); j->pepitas = ld(&p); j->segundos = ld(&p);
     for (int i = 0; i < NGER; i++) { uint32_t v = l32(&p); j->ger[i] = v > 999 ? 999 : (int)v; }
@@ -297,6 +322,8 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
     j->prestigios = l32(&p);
     j->efeitos = *p++ != 0;
     j->vibracao = *p++ != 0;
+    j->macicas = versao >= 2 ? *p++ : 0;
+    if (j->macicas > NMACICA) j->macicas = NMACICA;
     return 1;
 }
 
