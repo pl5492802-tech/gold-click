@@ -9,25 +9,28 @@
 #include "xsdk/log.h"
 #include "xsdk/present.h"
 
-static const char *const caminhos[] = {
-    "game:\\goldclicker.sav", "game:\\goldclicker.bak",
-    "\\Device\\Harddisk0\\Partition1\\goldclicker.sav", "\\Device\\Harddisk0\\Partition1\\goldclicker.bak" };
-#define NCAMINHOS (sizeof caminhos / sizeof *caminhos)
+static const char *const caminhos[3][2] = {
+    { "game:\\goldclicker_1.sav", "game:\\goldclicker_1.bak" },
+    { "game:\\goldclicker_2.sav", "game:\\goldclicker_2.bak" },
+    { "game:\\goldclicker_3.sav", "game:\\goldclicker_3.bak" }
+};
 static App app;
+static int slot_ativo = -1;
 
-/* le todos os arquivos validos e fica com o mais recente (mais tempo de jogo) */
-static int carregar(void)
+static int carregar(int slot, Jogo *saida)
 {
     int achou = 0;
-    for (unsigned i = 0; i < NCAMINHOS; i++) {
-        FILE *f = fopen(caminhos[i], "rb");
+    if (slot < 0 || slot >= 3) return 0;
+    for (int i = 0; i < 2; i++) {
+        FILE *f = fopen(caminhos[slot][i], "rb");
         if (!f) continue;
         uint8_t b[SAVE_TAM + 1];
         size_t n = fread(b, 1, sizeof b, f);
         fclose(f);
-        Jogo lido = app.j;
-        if (jogo_carregar(&lido, b, (int)n) && (!achou || lido.segundos > app.j.segundos)) {
-            app.j = lido;
+        Jogo lido;
+        jogo_novo(&lido, (uint32_t)(slot + 1) * 0x12345u);
+        if (jogo_carregar(&lido, b, (int)n) && (!achou || lido.segundos > saida->segundos)) {
+            *saida = lido;
             achou = 1;
         }
     }
@@ -42,26 +45,23 @@ static int escrever(const char *caminho, const uint8_t b[SAVE_TAM])
     return fclose(f) == 0 && n == SAVE_TAM;
 }
 
-/* hora do console em segundos UTC (0 se nao der para saber) */
 static int64_t hora(void)
 {
     time_t t = time(NULL);
     return t == (time_t)-1 ? 0 : (int64_t)t;
 }
 
-/* grava o arquivo e a copia reserva; se a pasta do jogo nao aceitar, tenta o HD */
 static int gravar(void)
 {
+    if (slot_ativo < 0 || slot_ativo >= 3) return 1;
     uint8_t b[SAVE_TAM];
     jogo_marcar_hora(&app.j, hora());
     jogo_serializar(&app.j, b);
-    for (unsigned i = 0; i < NCAMINHOS; i += 2) {
-        int ok = escrever(caminhos[i], b);
-        ok |= escrever(caminhos[i + 1], b);
-        if (ok) return 1;
-    }
-    xsdk_log_write("gold: nao conseguiu salvar");
-    return 0;
+    int ok = escrever(caminhos[slot_ativo][0], b);
+    ok |= escrever(caminhos[slot_ativo][1], b);
+    if (!ok) xsdk_log_write("gold: nao conseguiu salvar");
+    app_slot_info(&app, slot_ativo, &app.j, 1);
+    return ok;
 }
 
 /* botoes do controle 1 no formato do jogo; o direcional analogico vale como o digital */
@@ -110,10 +110,11 @@ int main(void)
         return 1;
     }
     app_iniciar(&app, (uint32_t)xsdk_gpu_clock() | 1u);
-    if (carregar()) app_carregado(&app);
-    {   /* paga o que as maquinas renderam com o console desligado */
-        Retorno volta;
-        if (jogo_retorno(&app.j, hora(), &volta)) app_voltou(&app, &volta);
+    for (int i = 0; i < 3; i++) {
+        Jogo salvo;
+        jogo_novo(&salvo, (uint32_t)(i + 1) * 0x12345u);
+        int existe = carregar(i, &salvo);
+        app_slot_info(&app, i, &salvo, existe);
     }
     som_abrir();
 
@@ -136,6 +137,19 @@ int main(void)
         unsigned novo = agora & ~antes;
         antes = agora;
         app_passo(&app, agora, novo, dt);
+        if (app.slot_pedido) {
+            int escolhido = app.slot_pedido - 1;
+            app.slot_pedido = 0;
+            Jogo salvo;
+            jogo_novo(&salvo, (uint32_t)(escolhido + 1) * 0x12345u);
+            int existe = carregar(escolhido, &salvo);
+            slot_ativo = escolhido;
+            app_slot_ativar(&app, escolhido, &salvo, existe);
+            if (existe) {
+                Retorno volta;
+                if (jogo_retorno(&app.j, hora(), &volta)) app_voltou(&app, &volta);
+            }
+        }
 
         if (app.j.efeitos) som_tocar(app.eventos);
         som_musica(app.j.musica);
@@ -144,8 +158,8 @@ int main(void)
         vibrar(app.j.vibracao && vibrando > 0 && !app.pausa ? 26000 : 0);
 
         sem_gravar += dt;
-        if (app.gravar || sem_gravar >= 20.0f) {
-            app_salvo(&app, gravar());
+        if (app.gravar || (slot_ativo >= 0 && sem_gravar >= 20.0f)) {
+            if (slot_ativo >= 0) app_salvo(&app, gravar());
             app.gravar = 0;
             sem_gravar = 0;
         }

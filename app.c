@@ -179,6 +179,33 @@ void app_carregado(App *a)
     avisar(a, TR("JOGO CARREGADO", "PARTIDA CARGADA"), TR("Continuando de onde você parou", "Continuando desde donde lo dejaste"));
 }
 
+void app_slot_info(App *a, int slot, const Jogo *j, int existe)
+{
+    if (slot < 0 || slot >= 3) return;
+    a->save_existe[slot] = (uint8_t)!!existe;
+    if (existe && j) a->saves[slot] = *j;
+    else jogo_novo(&a->saves[slot], (uint32_t)(slot + 1) * 0x12345u);
+}
+
+void app_slot_ativar(App *a, int slot, const Jogo *j, int existe)
+{
+    if (slot < 0 || slot >= 3) return;
+    a->slot_ativo = slot;
+    if (existe && j) {
+        a->j = *j;
+        app_carregado(a);
+    } else {
+        jogo_novo(&a->j, (uint32_t)(slot + 1) * 0x12345u);
+        a->j.mundo = 0;
+        avisar(a, TR("NOVO SAVE", "NUEVA PARTIDA"), TR("Sua jornada começa no Mundo da Moeda", "Tu aventura comienza en el Mundo de la Moneda"));
+    }
+    app_slot_info(a, slot, &a->j, 1);
+    a->tela_saves = 0;
+    a->lobby = 0;
+    a->mapa = 0;
+    a->gravar = 1;
+}
+
 static void clicar(App *a)
 {
     char n[24], s[32];
@@ -266,6 +293,7 @@ static void abertura(App *a, unsigned novo, float dt)
         memset(a->part, 0, sizeof a->part);
         memset(a->flut, 0, sizeof a->flut);
         a->aperto = a->tremor = 0;
+        a->lobby = 1; a->lobby_sel = 0;
         return;
     }
     if (!a->estourou && t >= INTRO_ESTOURO) {
@@ -317,6 +345,38 @@ static void mapa_passo(App *a, unsigned novo, float dt)
     (void)dt;
 }
 
+/* lobby: Jogar, Mapa dos mundos, Configuracoes, Sair */
+static void lobby_passo(App *a, unsigned novo, float dt)
+{
+    if (a->pausa) {
+        pausa(a, novo);
+        return;
+    }
+    if (a->tela_saves) {
+        if (novo & (C_B | C_BACK)) { a->tela_saves = 0; return; }
+        if (novo & (C_CIMA | C_ESQ | C_LB)) a->save_sel = (a->save_sel + 2) % 3;
+        if (novo & (C_BAIXO | C_DIR | C_RB)) a->save_sel = (a->save_sel + 1) % 3;
+        if (novo & C_A) a->slot_pedido = a->save_sel + 1;
+        return;
+    }
+    if (a->mapa) {
+        int antes = a->j.mundo;
+        if ((a->mapa_neg -= dt) < 0) a->mapa_neg = 0;
+        mapa_passo(a, novo, dt);
+        if (!a->mapa && (novo & C_A) && (a->j.mundo != antes || a->mapa_sel == a->j.mundo)) a->lobby = 0;
+        return;
+    }
+    if (novo & C_CIMA) a->lobby_sel = (a->lobby_sel + 3) % 4;
+    if (novo & C_BAIXO) a->lobby_sel = (a->lobby_sel + 1) % 4;
+    if (novo & C_START) { a->lobby = 0; return; }
+    if (!(novo & C_A)) return;
+    a->eventos |= EV_CLIQUE;
+    if (a->lobby_sel == 0) { a->tela_saves = 1; a->save_sel = 0; }
+    else if (a->lobby_sel == 1) { a->mapa = 1; a->mapa_sel = a->j.mundo; }
+    else if (a->lobby_sel == 2) { a->pausa = 1; a->pausa_sel = 2; }
+    else { a->gravar = 1; a->sair = 1; }
+}
+
 void app_passo(App *a, unsigned seg, unsigned novo, float dt)
 {
     a->t += dt;
@@ -324,6 +384,15 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
     a->eventos = 0;
     a->salvo_t -= dt;
     if (a->intro_t > 0) { abertura(a, novo, dt); return; }
+    if (a->lobby) {                      /* o jogo segue rendendo atras do lobby */
+        lobby_passo(a, novo, dt);
+        unsigned ev = a->eventos;
+        jogo_passo(&a->j, dt);
+        a->eventos = ev | (a->j.eventos & ~(unsigned)EV_CONQUISTA);
+        a->j.eventos = 0;
+        animar(a, dt);
+        return;
+    }
     if (a->volta) {                      /* "bem-vindo de volta": o jogo espera */
         if (a->volta == 1) { a->eventos |= EV_CONQUISTA; a->volta = 2; }
         else if (novo & (C_A | C_B | C_START)) a->volta = 0;
@@ -1077,11 +1146,84 @@ static void tela_creditos(const App *a)
     }
 }
 
+
+static void tela_saves(const App *a)
+{
+    static const int imgs[3] = { S_MAPA_OURO, S_MAPA_CRISTAL, S_MAPA_LAVA };
+    static const uint32_t cores[3] = { 0xFFFFC040, 0xFF45B8FF, 0xFFFF6028 };
+    static const char *mundos[3] = { "Mundo da Moeda", "Mundo do Crystal", "Mundo de Lava" };
+    spr(S_MAPA_FUNDO, 0, 0, 1280, 720, 0xFFFFFFFF);
+    ret(0, 0, 1280, 720, 0x50080018);
+    txt(640, 54, 46, 0xFF3A1600, 1, TR("SELECIONAR SAVE", "SELECCIONAR PARTIDA"));
+    txt(640, 50, 46, 0xFFFFD45A, 1, TR("SELECIONAR SAVE", "SELECCIONAR PARTIDA"));
+    for (int i = 0; i < 3; i++) {
+        const Jogo *j = &a->saves[i];
+        int existe = a->save_existe[i], mundo = existe ? j->mundo : 0;
+        float y = 210 + i * 145.0f, x = 205, w = 870, h = 112;
+        uint32_t borda = i == a->save_sel ? 0xFFFFD044 : 0xFF9B671B;
+        caixa(x, y, w, h, 18, 0xFF170D12);
+        caixa(x + 4, y + 4, w - 8, h - 8, 15, i == a->save_sel ? 0xFF49301B : 0xFF281B20);
+        caixa(x + 8, y + 8, 330, h - 16, 12, borda);
+        spr(imgs[mundo], x + 13, y + 12, 320, h - 24, 0xFFFFFFFF);
+        ret(x + 337, y + 8, 3, h - 16, borda);
+        char linha[128], dinheiro[32];
+        if (existe) {
+            double valor = mundo == 2 ? j->magma : mundo == 1 ? j->cristal : j->ouro;
+            formatar(valor, dinheiro, sizeof dinheiro);
+            snprintf(linha, sizeof linha, TR("Tempo: %dh %02dmin   Dinheiro: %s", "Tiempo: %dh %02dmin   Dinero: %s"),
+                     (int)j->segundos / 3600, (int)j->segundos / 60 % 60, dinheiro);
+        } else snprintf(linha, sizeof linha, "%s", TR("Novo jogo - Começa no Mundo da Moeda", "Nueva partida - Comienza en el Mundo de la Moneda"));
+        txt(805, y + 20, 32, 0xFFFFF1D2, 1, i == a->save_sel ? "Save selecionado" : (i == 0 ? "Save 1" : i == 1 ? "Save 2" : "Save 3"));
+        txt(805, y + 57, 23, cores[mundo], 1, existe ? mundos[mundo] : TR("Mundo da Moeda", "Mundo de la Moneda"));
+        txt(805, y + 86, 16, 0xFFE5D8C8, 1, linha);
+        if (i == a->save_sel) {
+            spr(S_BRILHO, x - 16, y - 14, w + 32, h + 28, 0x30FFD050);
+            caixa(x, y, w, h, 18, 0x00FFFFFF);
+        }
+    }
+    botao(48, 660, "B", 0xFFC02B2B, TR("Voltar", "Volver"), 0);
+    botao(1010, 660, "A", 0xFF269A35, TR("Selecionar", "Seleccionar"), 0);
+}
+
+static void tela_lobby(const App *a)
+{
+    const Jogo *j = &a->j;
+    char s[96], n[32];
+    float t = a->t, pulso = 0.5f + 0.5f * sinf(t * 2.5f);
+    /* a arte do lobby (arte/mapa_lobby_fundo.png) ja traz titulo, moeda, botoes e dicas */
+    static const float BY[4][2] = { { 302, 375 }, { 392, 459 }, { 472, 540 }, { 552, 620 } };
+    const float BX0 = 683, BX1 = 1122;
+    spr(S_MAPA_LOBBY_FUNDO, 0, 0, 1280, 720, 0xFFFFFFFF);
+    /* brilho pulsando por cima da moeda */
+    spr(S_BRILHO, 335 - 230, 446 - 230, 460, 460, alfa(0x50FFB428, 0.25f + 0.55f * pulso));
+    spr_rot(S_RAIOS, 335, 446, 520, t * 0.25f, 0x28FFD860);
+
+    /* botao escolhido: brilho dourado e moedinhas dos dois lados */
+    int sel = a->lobby_sel;
+    if (sel >= 0 && sel < 4) {
+        float y0 = BY[sel][0], h = BY[sel][1] - BY[sel][0], cy = y0 + h / 2;
+        spr(S_BRILHO, BX0 - 40, y0 - 34, BX1 - BX0 + 80, h + 68, alfa(0xFFFFC040, 0.30f + 0.22f * pulso));
+        float b = 6 * pulso;
+        spr(S_MOEDA, BX0 - 52 - b, cy - 19, 38, 38, 0xFFFFFFFF);
+        spr(S_MOEDA, BX1 + 14 + b, cy - 19, 38, 38, 0xFFFFFFFF);
+    }
+    formatar(j->total_geral, n, sizeof n);
+    snprintf(s, sizeof s, TR("Ouro total: %s   Prestígios: %u", "Oro total: %s   Prestigios: %u"), n, (unsigned)j->prestigios);
+    txt(902, 632, 17, 0xE0F4E8D0, 1, s);
+}
+
 void app_desenhar(const App *a)
 {
     g_idioma = a->j.idioma;
     fundo(a);
     if (a->intro_t > 0) { tela_creditos(a); return; }
+    if (a->lobby) {
+        if (a->tela_saves) tela_saves(a);
+        else if (a->mapa) tela_mapa(a);
+        else tela_lobby(a);
+        if (a->pausa) tela_pausa(a);
+        return;
+    }
     lado_moeda(a);
     painel(a);
     float x = 56;

@@ -56,3 +56,9 @@ B .............. troca a quantidade por compra: x1, x10, x100 ou MAX (aparece no
                  e o "+N" verde diz quantas serao compradas. Vale para os tres mundos.
 A, RT e LT ..... batem na moeda (segurar qualquer um clica sozinho com o Braco Mecanico).
 
+
+LOBBY (menu principal)
+A arte do lobby fica em arte/mapa_lobby_fundo.png (titulo, moeda, botoes e dicas ja estao desenhados nela).
+O app.c (tela_lobby) so poe o brilho pulsando na moeda, o destaque dourado + moedinhas no botao escolhido e o "Ouro total".
+Para trocar a arte: substitua o PNG (16:9) e rode python3 gerar_arte.py (gera atlas.bin e sprites.h de novo).
+\n\nSELECAO DE SAVES (atualizacao)\n- Jogar abre a tela de selecao de 3 saves independentes.\n- Cada save usa goldclicker_1.sav, goldclicker_2.sav ou goldclicker_3.sav (com copia .bak).\n- Save novo inicia no Mundo da Moeda. O mundo exibido na selecao acompanha o ultimo mundo salvo.\n- Dinheiro e tempo exibidos sao os do mundo atual daquele save.\n

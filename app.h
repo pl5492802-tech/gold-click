@@ -34,6 +34,9 @@ typedef struct {
     int ipart, iflut;
     uint32_t sorte;        /* sorteio dos efeitos visuais */
     unsigned eventos;      /* copia dos eventos deste quadro, para som e vibracao */
+    int lobby, lobby_sel;  /* menu principal depois da abertura */
+    int tela_saves, save_sel, slot_ativo, slot_pedido;
+    Jogo saves[3]; uint8_t save_existe[3];
     int lava_avisada;      /* ja mostrou o aviso do vulcao */
     int gravar, sair;      /* pedidos para a plataforma */
     int volta;             /* 1 = acabou de abrir, 2 = tela "bem-vindo de volta" aberta */
@@ -43,7 +46,9 @@ typedef struct {
 void app_iniciar(App *a, uint32_t semente);
 void app_passo(App *a, unsigned segurando, unsigned novo, float dt);
 void app_salvo(App *a, int ok);        /* a plataforma avisa o resultado da gravacao */
-void app_carregado(App *a);            /* um salvamento foi lido ao abrir */
+void app_carregado(App *a);
+void app_slot_info(App *a, int slot, const Jogo *j, int existe);
+void app_slot_ativar(App *a, int slot, const Jogo *j, int existe);            /* um salvamento foi lido ao abrir */
 void app_voltou(App *a, const Retorno *r);   /* mostra o ganho offline quando o jogador entra */
 void app_desenhar(const App *a);
 #endif
