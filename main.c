@@ -4,6 +4,8 @@
 #include "app.h"
 #include "gfx_xbox.h"
 #include "som.h"
+#include "rede.h"
+#include "xsdk/xam.h"
 #include "xsdk/gpu.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
@@ -150,6 +152,18 @@ int main(void)
                 if (jogo_retorno(&app.j, hora(), &volta)) app_voltou(&app, &volta);
             }
         }
+
+        /* ranking mundial: a rede trabalha numa thread, aqui so pede e recolhe */
+        if (app.rank_pedir) {
+            app.rank_pedir = 0;
+            uint32_t u;
+            char gt[XSDK_XAM_GAMERTAG_BYTES] = { 0 };
+            if (xsdk_xam_signed_in_user(&u, gt) != ERROR_SUCCESS) gt[0] = 0;
+            snprintf(app.rank_eu, sizeof app.rank_eu, "%s", gt);
+            for (char *c = app.rank_eu; *c; c++) if (*c == ' ') *c = '_';
+            rede_ranking_pedir(gt[0] ? gt : NULL, app.rank_pontos);
+        }
+        rede_ranking_pegar(&app);
 
         if (app.j.efeitos) som_tocar(app.eventos);
         som_musica(app.j.musica);

@@ -15,6 +15,10 @@ enum { ABA_GARIMPO, ABA_PODERES, ABA_CONQUISTAS, ABA_PRESTIGIO, ABA_OFFLINE, ABA
 
 typedef struct { float x, y, vx, vy, vida, tam; int tipo; } Part;
 typedef struct { float x, y, vida; int crit; char s[32]; } Flut;
+/* ranking mundial online */
+#define RANK_MAX 10
+enum { RANK_NADA, RANK_CARREGANDO, RANK_OK, RANK_ERRO, RANK_SEM_CHAVE };
+typedef struct { char nome[24]; double pontos; } RankLinha;
 
 typedef struct {
     Jogo j;
@@ -43,7 +47,13 @@ typedef struct {
     int lava_avisada;      /* ja mostrou o aviso do vulcao */
     int gravar, sair;      /* pedidos para a plataforma */
     int volta;             /* 1 = acabou de abrir, 2 = tela "bem-vindo de volta" aberta */
-    Retorno ret;           /* o que rendeu enquanto o console ficou desligado */
+    Retorno ret;
+    int ranking;           /* tela do ranking mundial aberta (Y no lobby) */
+    int rank_pedir;        /* pedido para a plataforma: enviar pontuacao e baixar o Top */
+    double rank_pontos;    /* melhor ouro total entre os saves (vai para o ranking) */
+    int rank_estado, rank_n;
+    RankLinha rank[RANK_MAX];
+    char rank_eu[24];      /* gamertag de quem esta jogando ("" = ninguem entrou) */           /* o que rendeu enquanto o console ficou desligado */
 } App;
 
 void app_iniciar(App *a, uint32_t semente);

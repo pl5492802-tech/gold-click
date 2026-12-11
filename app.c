@@ -360,6 +360,11 @@ static void lobby_passo(App *a, unsigned novo, float dt)
         if (novo & C_A) a->slot_pedido = a->save_sel + 1;
         return;
     }
+    if (a->ranking) {
+        if (novo & (C_B | C_BACK)) a->ranking = 0;
+        else if ((novo & C_Y) && a->rank_estado != RANK_CARREGANDO) { a->rank_pedir = 1; a->rank_estado = RANK_CARREGANDO; }
+        return;
+    }
     if (a->mapa) {
         int antes = a->j.mundo;
         if ((a->mapa_neg -= dt) < 0) a->mapa_neg = 0;
@@ -370,6 +375,17 @@ static void lobby_passo(App *a, unsigned novo, float dt)
     if (novo & C_CIMA) a->lobby_sel = (a->lobby_sel + 3) % 4;
     if (novo & C_BAIXO) a->lobby_sel = (a->lobby_sel + 1) % 4;
     if (novo & C_START) { a->lobby = 0; return; }
+    if (novo & C_Y) {                    /* ranking mundial */
+        double m = 0;
+        for (int i = 0; i < 3; i++) {
+            const Jogo *j = a->slot_ativo == i ? &a->j : &a->saves[i];
+            if ((a->save_existe[i] || a->slot_ativo == i) && j->total_geral > m) m = j->total_geral;
+        }
+        a->rank_pontos = m;
+        a->ranking = 1; a->rank_pedir = 1; a->rank_estado = RANK_CARREGANDO;
+        a->eventos |= EV_CLIQUE;
+        return;
+    }
     if (!(novo & C_A)) return;
     a->eventos |= EV_CLIQUE;
     if (a->lobby_sel == 0) { a->tela_saves = 1; a->save_sel = 0; }
@@ -1210,6 +1226,49 @@ static void tela_saves(const App *a)
     }
 }
 
+static void tela_ranking(const App *a)
+{
+    char s[128], n[32];
+    float pulso = 0.5f + 0.5f * sinf(a->t * 3);
+    ret(0, 0, 1280, 720, 0xC0080410);
+    caixa(240, 50, 800, 620, 24, 0xF02A1C3C);
+    sombra(640, 74, 44, OURO_TXT, 1, TR("Ranking Mundial", "Ranking Mundial"));
+    txt(640, 128, 18, 0xFFC8BCAC, 1, TR("Quem tem mais ouro no mundo todo", "Quien tiene más oro en todo el mundo"));
+    if (a->rank_estado == RANK_CARREGANDO) {
+        spr_rot(S_RAIOS, 640, 360, 160, a->t * 2, 0x60FFD860);
+        txt(640, 345, 24, 0xFFFFFFFF, 1, TR("Conectando...", "Conectando..."));
+    } else if (a->rank_estado == RANK_SEM_CHAVE) {
+        txt(640, 320, 22, 0xFFFFB0A0, 1, TR("Ranking ainda não configurado.", "Ranking aún no configurado."));
+        txt(640, 356, 18, 0xFFE8E4F0, 1, TR("Coloque as chaves do dreamlo em rede_config.h", "Pon las claves de dreamlo en rede_config.h"));
+    } else if (a->rank_estado == RANK_ERRO) {
+        txt(640, 320, 22, 0xFFFFB0A0, 1, TR("Sem conexão com o servidor.", "Sin conexión con el servidor."));
+        txt(640, 356, 18, 0xFFE8E4F0, 1, TR("Verifique o cabo/Wi-Fi e aperte Y.", "Revisa el cable/Wi-Fi y pulsa Y."));
+    } else if (a->rank_n == 0) {
+        txt(640, 340, 22, 0xFFFFFFFF, 1, TR("Ninguém no ranking ainda. Seja o primeiro!", "Nadie en el ranking todavía. Sé el primero!"));
+    } else {
+        static const uint32_t COR[3] = { 0xFFFFD23C, 0xFFD8E0E8, 0xFFE09A5A };
+        for (int i = 0; i < a->rank_n && i < RANK_MAX; i++) {
+            float y = 168 + i * 44;
+            int eu = a->rank_eu[0] && strcmp(a->rank[i].nome, a->rank_eu) == 0;
+            if (eu) caixa(270, y - 4, 740, 40, 12, alfa(0xFF3C6A3C, 0.6f + 0.3f * pulso));
+            else if (i % 2 == 0) caixa(270, y - 4, 740, 40, 12, 0x30FFFFFF);
+            uint32_t c = i < 3 ? COR[i] : 0xFFF4E8D0;
+            if (i == 0) spr(S_MOEDA, 282, y - 2, 34, 34, 0xFFFFFFFF);
+            snprintf(s, sizeof s, "%d.", i + 1);
+            txt(350, y, 26, c, 2, s);
+            txt(366, y, 26, c, 0, a->rank[i].nome);
+            formatar(a->rank[i].pontos, n, sizeof n);
+            txt(990, y, 26, c, 2, n);
+        }
+    }
+    if (a->rank_eu[0]) snprintf(s, sizeof s, TR("Você: %s", "Tú: %s"), a->rank_eu);
+    else snprintf(s, sizeof s, "%s", TR("Entre num perfil do Xbox para aparecer", "Inicia sesión en un perfil para aparecer"));
+    txt(640, 612, 17, 0xFFC8BCAC, 1, s);
+    float x = 500;
+    botao(x, 636, "Y", 0xFFC99A10, TR("Atualizar", "Actualizar"), &x);
+    botao(x, 636, "B", 0xFFB84040, TR("Voltar", "Volver"), &x);
+}
+
 static void tela_lobby(const App *a)
 {
     const Jogo *j = &a->j;
@@ -1252,6 +1311,7 @@ static void tela_lobby(const App *a)
     formatar(j->total_geral, n, sizeof n);
     snprintf(s, sizeof s, TR("Ouro total: %s   Prestígios: %u", "Oro total: %s   Prestigios: %u"), n, (unsigned)j->prestigios);
     txt(902, 632, 17, 0xE0F4E8D0, 1, s);
+    botao(1010, 24, "Y", 0xFFC99A10, TR("Ranking", "Ranking"), 0);
 }
 
 void app_desenhar(const App *a)
@@ -1263,6 +1323,7 @@ void app_desenhar(const App *a)
         if (a->tela_saves) tela_saves(a);
         else if (a->mapa) tela_mapa(a);
         else tela_lobby(a);
+        if (a->ranking) tela_ranking(a);
         if (a->pausa) tela_pausa(a);
         return;
     }
