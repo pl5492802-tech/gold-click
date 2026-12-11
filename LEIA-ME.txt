@@ -67,3 +67,11 @@ LOBBY ANIMADO (atualizacao)
 - Arte nova do lobby: arte/mapa_lobby_fundo.png (sem moeda, mao e +1), arte/mapa_lobby_moeda.png e arte/mapa_lobby_mao.png.
 - A cada 1 s a mao desce, bate na moeda (ela afunda e brilha) e saem dois "+1" dourados subindo. E so visual: nao rende ouro.
 - Ajustes em app.h: LOBBY_CICLO (tempo entre cliques) e LOBBY_BATE (instante da batida). Desenho em app.c (tela_lobby).
+
+RANKING MUNDIAL ONLINE (Y no lobby)
+1. Entre em http://dreamlo.com e clique para criar um placar gratis.
+2. Copie a chave PRIVADA e a PUBLICA para rede_config.h e faca o push (o GitHub gera o .xex).
+3. No console: cabo ou Wi-Fi conectado e um perfil do Xbox logado (o gamertag vira o nome no ranking).
+Ao abrir o ranking, o jogo envia o maior "ouro total" entre os 3 saves e mostra o Top 10.
+rede.c: conexao HTTP numa thread (o jogo nao trava)    rede_config.h: chaves
+Obs.: a chave privada fica dentro do .xex; nao divulgue o arquivo do placar.
