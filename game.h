@@ -11,7 +11,7 @@
 #define NCONQ 15      /* conquistas */
 #define NMACICA 10    /* barras macicas do Cofre Real */
 #define NAFK 5        /* niveis das melhorias do ganho offline */
-#define PRESTIGIOS_COFRE 5
+#define PRESTIGIOS_COFRE 3
 
 enum { P_FERRO, P_LUVA, P_PEPITA, P_ACO, P_IMA, P_TURNO, P_AUTO, P_MIDAS, P_DIAMANTE, P_DINAMITE, P_SORTE, P_LASER };
 enum { EV_CLIQUE = 1, EV_CRITICO = 2, EV_COMPRA = 4, EV_CONQUISTA = 8, EV_PEPITA_SURGIU = 16,

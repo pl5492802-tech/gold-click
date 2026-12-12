@@ -314,7 +314,8 @@ for i, f in enumerate(ICONES):
 # mapa dos mundos (BACK): fundo de pergaminho, medalhas liberadas/trancadas e placas. Veja a pasta arte/
 MAPA = ['FUNDO', 'OURO', 'CRISTAL', 'LAVA', 'CRISTAL_X', 'LAVA_X', 'PLACA1', 'PLACA2', 'PLACA3', 'PLACA2_X', 'PLACA3_X', 'LOBBY_FUNDO',
         'SAVES_FUNDO', 'SAVES_BARRA_OURO', 'SAVES_BARRA_CRISTAL', 'SAVES_BARRA_LAVA', 'SAVES_TITULO1', 'SAVES_TITULO2', 'SAVES_TITULO3',
-        'SAVES_MUNDO_OURO', 'SAVES_MUNDO_CRISTAL', 'SAVES_MUNDO_LAVA', 'LOBBY_MOEDA', 'LOBBY_MAO', 'RANKING', 'CONFIG']
+        'SAVES_MUNDO_OURO', 'SAVES_MUNDO_CRISTAL', 'SAVES_MUNDO_LAVA', 'LOBBY_MOEDA', 'LOBBY_MAO', 'RANKING', 'CONFIG',
+        'PAUSA_TOPO', 'PAUSA_LINHA', 'PAUSA_LINHA_SEL', 'PAUSA_PAINEL', 'PAUSA_BARRA'] + ['PAUSA_I%d' % i for i in range(9)]
 import os
 for n in MAPA:
     sprites.append(('MAPA_' + n, Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'mapa_%s.png' % n.lower())).convert('RGBA')))

@@ -10,13 +10,17 @@
 #include <sys/time.h>
 #include <netdb.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <sys/select.h>
+#include <errno.h>
 #include "rede.h"
 #include "rede_config.h"
 
 #define HOST "dreamlo.com"
+#define TEMPO_REDE 5      /* segundos para conectar e para esperar resposta */
 
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
-static int ocupado, pronto, estado;          /* estado: RANK_* */
+static int ocupado, pronto, estado, pendente;          /* estado: RANK_* */
 static RankLinha lido[RANK_MAX];
 static int nlido;
 static char p_nome[24];
@@ -40,12 +44,24 @@ static int http_get(const char *caminho, char *saida, int max)
     if (getaddrinfo(HOST, "80", &dica, &r) != 0 || !r) return 0;
     int s = socket(AF_INET, SOCK_STREAM, 0);
     if (s < 0) { freeaddrinfo(r); return 0; }
-    struct timeval tv = { 8, 0 };
+    struct timeval tv = { TEMPO_REDE, 0 };
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+    /* connect com limite de tempo (internet ruim nao deixa o ranking preso em "Conectando") */
+    int fl = fcntl(s, F_GETFL, 0);
+    fcntl(s, F_SETFL, fl | O_NONBLOCK);
     int ok = connect(s, r->ai_addr, r->ai_addrlen) == 0;
+    if (!ok && (errno == EINPROGRESS || errno == EWOULDBLOCK)) {
+        fd_set w; FD_ZERO(&w); FD_SET(s, &w);
+        struct timeval t2 = { TEMPO_REDE, 0 };
+        if (select(s + 1, NULL, &w, NULL, &t2) > 0) {
+            int e = 0; socklen_t el = sizeof e;
+            ok = getsockopt(s, SOL_SOCKET, SO_ERROR, &e, &el) == 0 && e == 0;
+        }
+    }
     freeaddrinfo(r);
     if (!ok) { close(s); return 0; }
+    fcntl(s, F_SETFL, fl);
     char pedido[384];
     int n = snprintf(pedido, sizeof pedido,
         "GET %s HTTP/1.0\r\nHost: " HOST "\r\nUser-Agent: GoldClicker360\r\nConnection: close\r\n\r\n", caminho);
@@ -85,29 +101,52 @@ static int ler_pipe(char *t, RankLinha *o)
     return n;
 }
 
+static void publicar(const RankLinha *t, int n, int est)
+{
+    pthread_mutex_lock(&trava);
+    memcpy(lido, t, sizeof lido);
+    nlido = n; estado = est; pronto = 1;
+    pthread_mutex_unlock(&trava);
+}
+
+static int baixar_top(RankLinha *tmp, int *n)
+{
+    static char corpo[8192];
+    char caminho[256];
+    snprintf(caminho, sizeof caminho, "/lb/%s/pipe/0/%d", PUB[p_mundo], RANK_MAX);
+    if (!http_get(caminho, corpo, sizeof corpo)) return 0;
+    *n = ler_pipe(corpo, tmp);
+    return 1;
+}
+
+static long ja_enviado[3][1];    /* ultima pontuacao enviada de cada mundo: nao reenvia igual */
+
 static void *trabalho(void *x)
 {
     (void)x;
     static char corpo[8192];
     char caminho[256];
-    RankLinha tmp[RANK_MAX];
-    int n = 0, est;
-    /* envia a pontuacao dos tres mundos e baixa o Top do mundo aberto */
+    static RankLinha tmp[RANK_MAX];
+recomecar:;
+    int n = 0, enviou = 0;
+    if (!chaves_ok(p_mundo)) {
+        publicar(tmp, 0, RANK_SEM_CHAVE);
+    } else if (baixar_top(tmp, &n)) {
+        publicar(tmp, n, RANK_OK);                 /* mostra o Top logo; o envio vem depois, sem segurar a tela */
+    } else {
+        publicar(tmp, 0, RANK_ERRO);
+    }
     for (int m = 0; m < 3; m++) {
         if (!chaves_ok(m) || !p_nome[0] || p_pontos[m] <= 0) continue;
         long sc = (long)(log10(p_pontos[m] + 1) * 1e6);
+        if (sc == ja_enviado[m][0]) continue;
         snprintf(caminho, sizeof caminho, "/lb/%s/add/%s/%ld", PRIV[m], p_nome, sc);
-        http_get(caminho, corpo, sizeof corpo);
+        if (http_get(caminho, corpo, sizeof corpo)) { ja_enviado[m][0] = sc; if (m == p_mundo) enviou = 1; }
     }
-    if (!chaves_ok(p_mundo)) est = RANK_SEM_CHAVE;
-    else {
-        snprintf(caminho, sizeof caminho, "/lb/%s/pipe/0/%d", PUB[p_mundo], RANK_MAX);
-        if (http_get(caminho, corpo, sizeof corpo)) { n = ler_pipe(corpo, tmp); est = RANK_OK; }
-        else est = RANK_ERRO;
-    }
+    if (enviou && baixar_top(tmp, &n)) publicar(tmp, n, RANK_OK);   /* agora com a sua pontuacao */
     pthread_mutex_lock(&trava);
-    memcpy(lido, tmp, sizeof tmp);
-    nlido = n; estado = est; pronto = 1; ocupado = 0;
+    if (pendente) { pendente = 0; pthread_mutex_unlock(&trava); goto recomecar; }   /* pediram outro mundo no meio */
+    ocupado = 0;
     pthread_mutex_unlock(&trava);
     return NULL;
 }
@@ -115,7 +154,11 @@ static void *trabalho(void *x)
 void rede_ranking_pedir(const char *nome, const double pontos[3], int mundo)
 {
     pthread_mutex_lock(&trava);
-    if (ocupado) { pthread_mutex_unlock(&trava); return; }
+    if (ocupado) {                        /* ainda enviando: guarda o pedido novo e a thread refaz ao terminar */
+        p_mundo = mundo; pendente = 1; pronto = 0;
+        pthread_mutex_unlock(&trava);
+        return;
+    }
     ocupado = 1; pronto = 0;
     /* o dreamlo usa o nome no endereco: so letras, numeros e _ */
     int k = 0;

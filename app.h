@@ -5,7 +5,7 @@
 
 enum { C_A = 1, C_B = 2, C_X = 4, C_Y = 8, C_LB = 16, C_RB = 32, C_RT = 64, C_START = 128,
        C_CIMA = 256, C_BAIXO = 512, C_ESQ = 1024, C_DIR = 2048, C_BACK = 4096, C_LT = 8192 };
-enum { ABA_GARIMPO, ABA_CLIQUE, ABA_PODERES, ABA_CONQUISTAS, ABA_PRESTIGIO, ABA_OFFLINE, ABA_COFRE, NABAS };
+enum { ABA_GARIMPO, ABA_PODERES, ABA_CONQUISTAS, ABA_PRESTIGIO, ABA_OFFLINE, ABA_COFRE, NABAS };
 #define NPART 140
 #define INTRO_DUR 7.5f     /* abertura */
 #define INTRO_ESTOURO 3.8f /* quando a moeda estoura */
@@ -24,6 +24,7 @@ typedef struct {
     Jogo j;
     int aba, sel[NABAS], rolagem[NABAS];
     int pausa, pausa_sel;
+    int rank_da_pausa;     /* o ranking foi aberto pelo menu de pausa (B volta para ela) */
     int config, config_sel; /* tela Configuracoes do lobby: 0 musica, 1 efeitos, 2 idioma, 3 restaurar, 4 voltar */
     int mapa, mapa_sel;    /* mapa de mundos (BACK) */
     float mapa_neg;        /* > 0: tentou entrar num mundo trancado */

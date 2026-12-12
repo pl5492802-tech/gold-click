@@ -83,3 +83,13 @@ TELA DE RANKING (atualizacao)
 - "Sua Posicao" mostra a colocacao dentro do Top 10 do dreamlo; fora dele aparece "--". "Seu Ouro" e o maior ouro total entre os 3 saves.
 - Para trocar a arte: substitua arte/mapa_ranking.png (16:9, sem os textos de exemplo) e rode python3 gerar_arte.py.
 - gerar_arte.py agora inclui os caracteres º e ª na fonte.
+
+
+MENU DE PAUSA (atualizacao)
+- Nova arte (START): titulo PAUSA com moedas e coroa, 9 linhas (inclui Ranking, com icone de trofeu), painel de estatisticas e botoes A/B.
+  Original em arte/pausa_original.png; montar_pausa.py tira o fundo e corta em pecas (arte/mapa_pausa_*.png). Rode depois python3 gerar_arte.py.
+- O texto NAO esta na arte: o app.c (tela_pausa) escreve por cima, entao muda sozinho com o idioma (Portugues/Espanol),
+  com Sons/Musica/Vibracao ligados ou desligados e com as estatisticas (ouro total, cliques, pepitas, prestigios, tempo).
+- A linha escolhida fica dourada com um brilho pulsando. Textos longos encolhem para caber.
+- Controles iguais: cima/baixo escolhe, A confirma, B ou START volta.
+- START > "Ranking" abre o ranking mundial por cima do jogo (o jogo fica parado). B volta para a pausa. Y/LB/RB trocam de mundo.

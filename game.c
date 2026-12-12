@@ -782,6 +782,11 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
         }
         if (versao >= 7)
             for (int i = 0; i < 9; i++) { uint8_t v = *p++; j->clq[i] = v > jogo_clq_max(i % 3) ? (uint8_t)jogo_clq_max(i % 3) : v; }
+        /* melhorador de clique removido: zera o que ja tinha sido comprado */
+        memset(j->clq, 0, sizeof j->clq);
+        memset(j->dourado, 0, sizeof j->dourado);
+        memset(j->tiers, 0, sizeof j->tiers);
+        memset(j->extra, 0, sizeof j->extra);
     }
     return 1;
 }
