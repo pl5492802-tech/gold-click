@@ -16,15 +16,16 @@ static const char *const caminhos[3][2] = {
     { "game:\\goldclicker_2.sav", "game:\\goldclicker_2.bak" },
     { "game:\\goldclicker_3.sav", "game:\\goldclicker_3.bak" }
 };
+/* save da versao antiga (um unico arquivo): vira o Save 1 se o Save 1 ainda nao existe */
+static const char *const antigo[2] = { "game:\\goldclicker.sav", "game:\\goldclicker.bak" };
 static App app;
 static int slot_ativo = -1;
 
-static int carregar(int slot, Jogo *saida)
+static int carregar_de(const char *const *lista, int slot, Jogo *saida)
 {
     int achou = 0;
-    if (slot < 0 || slot >= 3) return 0;
     for (int i = 0; i < 2; i++) {
-        FILE *f = fopen(caminhos[slot][i], "rb");
+        FILE *f = fopen(lista[i], "rb");
         if (!f) continue;
         uint8_t b[SAVE_TAM + 1];
         size_t n = fread(b, 1, sizeof b, f);
@@ -37,6 +38,13 @@ static int carregar(int slot, Jogo *saida)
         }
     }
     return achou;
+}
+
+static int carregar(int slot, Jogo *saida)
+{
+    if (slot < 0 || slot >= 3) return 0;
+    if (carregar_de(caminhos[slot], slot, saida)) return 1;
+    return slot == 0 && carregar_de(antigo, slot, saida);   /* migra o save antigo para o Save 1 */
 }
 
 static int escrever(const char *caminho, const uint8_t b[SAVE_TAM])
@@ -161,7 +169,7 @@ int main(void)
             if (xsdk_xam_signed_in_user(&u, gt) != ERROR_SUCCESS) gt[0] = 0;
             snprintf(app.rank_eu, sizeof app.rank_eu, "%s", gt);
             for (char *c = app.rank_eu; *c; c++) if (*c == ' ') *c = '_';
-            rede_ranking_pedir(gt[0] ? gt : NULL, app.rank_pontos);
+            rede_ranking_pedir(gt[0] ? gt : NULL, app.rank_todos, app.rank_mundo);
         }
         rede_ranking_pegar(&app);
 

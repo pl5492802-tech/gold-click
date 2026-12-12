@@ -82,27 +82,62 @@ static void gema(float t, float x, float y, float lado, float al)
 
 #define LAVA_TXT 0xFFFF8A3C
 
-/* rocha de magma: poligono escuro com o miolo brilhando */
+static void risco(float x0, float y0, float x1, float y1, float esp, uint32_t cor);
+
+/* rocha de magma: pedra de basalto facetada (luz de cima e da esquerda), rachaduras de lava
+   brilhando, miolo incandescente e brasas subindo */
 static void rocha(float t, float x, float y, float lado, float al)
 {
-    static const float r[10] = { 0.93f, 0.80f, 0.97f, 0.84f, 0.95f, 0.78f, 0.92f, 0.86f, 0.98f, 0.82f };
+    enum { N = 12 };
+    static const float r[N] = { 0.94f, 0.82f, 0.97f, 0.86f, 0.93f, 0.80f, 0.96f, 0.85f, 0.99f, 0.83f, 0.95f, 0.88f };
+    static const float rel[N] = { 1.00f, 0.82f, 1.10f, 0.90f, 0.78f, 1.05f, 0.88f, 1.12f, 0.80f, 0.95f, 1.08f, 0.85f };
     float s = lado / 2, cx = x + s, cy = y + s, pulso = 0.75f + 0.25f * sinf(t * 3.1f);
-    for (int camada = 0; camada < 3; camada++) {
-        float k = camada == 0 ? 1.0f : camada == 1 ? 0.62f : 0.34f;
-        uint32_t cor = camada == 0 ? tom(0x3A1C14, 1, al) : camada == 1 ? tom(0xE04A10, pulso, al) : tom(0xFFC040, pulso + 0.15f, al);
-        for (int i = 0; i < 10; i++) {
-            float a0 = i * 0.6283f + t * 0.05f, a1 = (i + 1) * 0.6283f + t * 0.05f;
-            float r0 = r[i] * k * s, r1 = r[(i + 1) % 10] * k * s;
-            tri(cx, cy, cx + cosf(a0) * r0, cy + sinf(a0) * r0, cx + cosf(a1) * r1, cy + sinf(a1) * r1, cor);
+    float vx[N], vy[N], wx[N], wy[N], ox[N], oy[N];
+    for (int i = 0; i < N; i++) {
+        float a = i * 6.2832f / N + 0.2f;
+        vx[i] = cx + cosf(a) * r[i] * s;  vy[i] = cy + sinf(a) * r[i] * s * 0.96f;
+        wx[i] = cx + cosf(a + 0.12f) * r[i] * s * 0.56f;  wy[i] = cy + sinf(a + 0.12f) * r[i] * s * 0.56f;
+        ox[i] = cx + cosf(a) * r[i] * s * 1.07f;  oy[i] = cy + sinf(a) * r[i] * s * 1.07f * 0.96f;
+    }
+    spr(S_BRILHO, x - lado * 0.14f, y - lado * 0.14f, lado * 1.28f, lado * 1.28f, 0x00FF5010 | (uint32_t)(110 * al * pulso) << 24);
+    for (int i = 0; i < N; i++) {                               /* contorno escuro */
+        int j = (i + 1) % N;
+        tri(cx, cy, ox[i], oy[i], ox[j], oy[j], tom(0x120808, 1, al));
+    }
+    for (int i = 0; i < N; i++) {                               /* facetas: duas fileiras */
+        int j = (i + 1) % N;
+        float am = (i + 0.5f) * 6.2832f / N + 0.2f;
+        float luz = 0.5f + 0.5f * cosf(am + 2.356f);            /* luz vem de cima e da esquerda */
+        float ka = 0.45f + 0.85f * luz * rel[i], kb = 0.30f + 0.70f * luz * rel[j];
+        tri(vx[i], vy[i], vx[j], vy[j], wx[j], wy[j], tom(0x5A4A4E, ka, al));
+        tri(vx[i], vy[i], wx[j], wy[j], wx[i], wy[i], tom(0x44363A, kb, al));
+    }
+    for (int i = 0; i < N; i++) {                               /* aresta clara nas faces viradas para a luz */
+        int j = (i + 1) % N;
+        float am = (i + 0.5f) * 6.2832f / N + 0.2f;
+        if (cosf(am + 2.356f) > 0.55f) risco(vx[i], vy[i], vx[j], vy[j], s * 0.035f, tom(0xA89096, 1, al));
+    }
+    for (int k = 0; k < 5; k++) {                               /* rachaduras de lava */
+        float a = k * 1.2566f + 0.35f, c = cosf(a), sn = sinf(a), p = -sn, q = c;
+        float d[4] = { 0.16f, 0.42f, 0.68f, 0.93f }, off[4] = { 0, 0.10f, -0.09f, 0.06f };
+        float px[4], py[4];
+        for (int i = 0; i < 4; i++) { px[i] = cx + (c * d[i] + p * off[i]) * s; py[i] = cy + (sn * d[i] + q * off[i]) * s; }
+        for (int i = 0; i < 3; i++) {
+            risco(px[i], py[i], px[i + 1], py[i + 1], s * 0.12f * (1 - i * 0.2f), tom(0xFF4010, 1, al * 0.45f * pulso));
+            risco(px[i], py[i], px[i + 1], py[i + 1], s * 0.045f * (1 - i * 0.15f), tom(0xFFC850, pulso + 0.25f, al));
         }
     }
-    for (int i = 0; i < 5; i++) {     /* rachaduras quentes saindo do miolo */
-        float a = i * 1.2566f + 0.4f, e = s * 0.05f;
-        float x0 = cx + cosf(a) * s * 0.3f, y0 = cy + sinf(a) * s * 0.3f;
-        float x1 = cx + cosf(a + 0.25f) * s * 0.85f, y1 = cy + sinf(a + 0.25f) * s * 0.85f;
-        tri(x0 - e, y0, x0 + e, y0 + e, x1, y1, tom(0xFF7020, pulso, al));
+    spr(S_BOLA, cx - s * 0.36f, cy - s * 0.36f, s * 0.72f, s * 0.72f, tom(0xE03A08, pulso, al));   /* miolo incandescente */
+    spr(S_BOLA, cx - s * 0.26f, cy - s * 0.26f, s * 0.52f, s * 0.52f, tom(0xFF8A18, pulso + 0.1f, al));
+    spr(S_BOLA, cx - s * 0.15f, cy - s * 0.15f, s * 0.30f, s * 0.30f, tom(0xFFD860, pulso + 0.2f, al));
+    spr(S_BOLA, cx - s * 0.07f, cy - s * 0.07f, s * 0.14f, s * 0.14f, tom(0xFFFBD0, 1, al));
+    spr(S_BRILHO, cx - s * 0.7f, cy - s * 0.7f, s * 1.4f, s * 1.4f, 0x00FF8020 | (uint32_t)(150 * al * pulso) << 24);
+    for (int i = 0; i < 6; i++) {                               /* brasas subindo */
+        float ph = fmodf(t * 0.45f + i * 0.17f, 1.0f);
+        float ex = cx + (sinf(i * 2.3f + t * 1.1f) * 0.55f) * s, ey = cy - s * (0.15f + 1.0f * ph);
+        float e = lado * (0.035f - 0.015f * ph);
+        spr(S_BOLA, ex - e, ey - e, e * 2, e * 2, tom(0xFFB040, 1, al * (1 - ph)));
     }
-    spr(S_BRILHO, x - lado * 0.1f, y - lado * 0.1f, lado * 1.2f, lado * 1.2f, 0x00FF7020 | (uint32_t)(90 * al * pulso) << 24);
 }
 
 /* moeda no mundo do ouro, cristal no mundo de cristal, rocha no de lava */
@@ -235,7 +270,7 @@ static int mundo_atual;   /* copia de a->j.mundo para linhas() */
 
 static int linhas(int aba)
 {
-    return aba == ABA_GARIMPO ? NGER : aba == ABA_PODERES ? (mundo_atual == 2 ? NPODL : mundo_atual ? NPODC : NPOD) : aba == ABA_CONQUISTAS ? NCONQ : aba == ABA_OFFLINE ? 2 : 1;
+    return aba == ABA_GARIMPO ? NGER : aba == ABA_CLIQUE ? 9 : aba == ABA_PODERES ? (mundo_atual == 2 ? NPODL : mundo_atual ? NPODC : NPOD) : aba == ABA_CONQUISTAS ? NCONQ : aba == ABA_OFFLINE ? 2 : 1;
 }
 
 static void mover(App *a, int d)
@@ -346,13 +381,33 @@ static void mapa_passo(App *a, unsigned novo, float dt)
     (void)dt;
 }
 
-/* lobby: Jogar, Mapa dos mundos, Configuracoes, Sair */
+/* tela Configuracoes (a partir do lobby): musica, efeitos, idioma, restaurar padroes, voltar */
+static void config_passo(App *a, unsigned novo)
+{
+    int *sel = &a->config_sel;
+    if (novo & (C_B | C_BACK | C_START)) { a->config = 0; a->gravar = 1; return; }
+    if (novo & C_CIMA) *sel = *sel == 0 ? 4 : *sel >= 3 ? 2 : *sel - 1;
+    if (novo & C_BAIXO) *sel = *sel >= 3 ? 0 : *sel == 2 ? 3 : *sel + 1;
+    if ((novo & (C_ESQ | C_DIR)) && *sel >= 3) *sel = 7 - *sel;
+    unsigned mudar = novo & (C_A | ((*sel < 3) ? (C_ESQ | C_DIR) : 0));
+    if (!mudar) return;
+    a->eventos |= EV_CLIQUE;
+    if (*sel == 0) a->j.musica ^= 1;
+    else if (*sel == 1) a->j.efeitos ^= 1;
+    else if (*sel == 2) { a->j.idioma ^= 1; g_idioma = a->j.idioma; }
+    else if (*sel == 3) { a->j.efeitos = a->j.musica = a->j.vibracao = 1; a->j.idioma = 0; g_idioma = 0; }
+    else a->config = 0;
+    a->gravar = 1;
+}
+
+/* lobby: Jogar, Ranking, Configuracoes, Sair */
 static void lobby_passo(App *a, unsigned novo, float dt)
 {
     if (a->pausa) {
         pausa(a, novo);
         return;
     }
+    if (a->config) { config_passo(a, novo); return; }
     if (a->tela_saves) {
         if (novo & (C_B | C_BACK)) { a->tela_saves = 0; return; }
         if (novo & (C_CIMA | C_ESQ | C_LB)) a->save_sel = (a->save_sel + 2) % 3;
@@ -362,7 +417,13 @@ static void lobby_passo(App *a, unsigned novo, float dt)
     }
     if (a->ranking) {
         if (novo & (C_B | C_BACK)) a->ranking = 0;
-        else if ((novo & C_Y) && a->rank_estado != RANK_CARREGANDO) { a->rank_pedir = 1; a->rank_estado = RANK_CARREGANDO; }
+        else if ((novo & (C_Y | C_LB | C_RB)) && a->rank_estado != RANK_CARREGANDO) {
+            if (novo & C_LB) a->rank_mundo = (a->rank_mundo + 2) % 3;
+            if (novo & C_RB) a->rank_mundo = (a->rank_mundo + 1) % 3;
+            a->rank_pontos = a->rank_todos[a->rank_mundo];
+            a->rank_n = 0;
+            a->rank_pedir = 1; a->rank_estado = RANK_CARREGANDO;
+        }
         return;
     }
     if (a->mapa) {
@@ -374,14 +435,17 @@ static void lobby_passo(App *a, unsigned novo, float dt)
     }
     if (novo & C_CIMA) a->lobby_sel = (a->lobby_sel + 3) % 4;
     if (novo & C_BAIXO) a->lobby_sel = (a->lobby_sel + 1) % 4;
-    if (novo & C_START) { a->lobby = 0; return; }
+    if ((novo & C_A) && a->lobby_sel == 1) novo = (novo & ~(unsigned)C_A) | C_Y;   /* botao Ranking = Y */
     if (novo & C_Y) {                    /* ranking mundial */
-        double m = 0;
+        double m[3] = { 0, 0, 0 };
         for (int i = 0; i < 3; i++) {
             const Jogo *j = a->slot_ativo == i ? &a->j : &a->saves[i];
-            if ((a->save_existe[i] || a->slot_ativo == i) && j->total_geral > m) m = j->total_geral;
+            if (!a->save_existe[i] && a->slot_ativo != i) continue;
+            const double t[3] = { j->total_geral, j->cristal_total, j->magma_total };
+            for (int w = 0; w < 3; w++) if (t[w] > m[w]) m[w] = t[w];
         }
-        a->rank_pontos = m;
+        memcpy(a->rank_todos, m, sizeof m);
+        a->rank_pontos = m[a->rank_mundo];
         a->ranking = 1; a->rank_pedir = 1; a->rank_estado = RANK_CARREGANDO;
         a->eventos |= EV_CLIQUE;
         return;
@@ -389,8 +453,7 @@ static void lobby_passo(App *a, unsigned novo, float dt)
     if (!(novo & C_A)) return;
     a->eventos |= EV_CLIQUE;
     if (a->lobby_sel == 0) { a->tela_saves = 1; a->save_sel = 0; }
-    else if (a->lobby_sel == 1) { a->mapa = 1; a->mapa_sel = a->j.mundo; }
-    else if (a->lobby_sel == 2) { a->pausa = 1; a->pausa_sel = 2; }
+    else if (a->lobby_sel == 2) { a->config = 1; a->config_sel = 0; }
     else { a->gravar = 1; a->sair = 1; }
 }
 
@@ -465,6 +528,7 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
         if (a->aba == ABA_GARIMPO) {
             jogo_comprar_lote(&a->j, a->j.mundo, a->sel[ABA_GARIMPO], QTD_N[a->qtd]);
         }
+        if (a->aba == ABA_CLIQUE && jogo_comprar_clq(&a->j, a->sel[ABA_CLIQUE])) a->gravar = 1;
         if (a->aba == ABA_PODERES && a->sel[ABA_PODERES] >= (a->j.mundo == 2 ? NPODL : a->j.mundo ? NPODC : NPOD)) a->sel[ABA_PODERES] = a->rolagem[ABA_PODERES] = 0;
         if (a->aba == ABA_PODERES) {
             if (a->j.mundo == 2) jogo_comprar_podl(&a->j, a->sel[ABA_PODERES]);
@@ -501,11 +565,21 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
     if ((novo & C_Y) && jogo_pegar_pepita(&a->j)) {
         char n[24], s[96];
         espalhar(a, (float)a->j.pepita_x, (float)a->j.pepita_y, 30, 1);
-        if (a->j.ultima_pepita > 0) {
+        switch (a->j.premio) {
+        case PR_OURO: case PR_TESOURO:
             formatar(a->j.ultima_pepita, n, sizeof n);
-            snprintf(s, sizeof s, TR("Você ganhou %s de ouro", "Ganaste %s de oro"), n);
-            avisar(a, TR("PEPITA!", "¡PEPITA!"), s);
-        } else avisar(a, TR("FRENESI x7!", "¡FRENESÍ x7!"), TR("Produção e clique x7 por 20 segundos", "Producción y clic x7 por 20 segundos"));
+            snprintf(s, sizeof s, TR("Você ganhou %s de %s", "Ganaste %s de %s"), n,
+                     a->j.mundo == 2 ? "lava" : a->j.mundo == 1 ? "cristal" : TR("ouro", "oro"));
+            avisar(a, a->j.premio == PR_TESOURO ? (a->j.mundo ? TR("GEODO x10!", "¡GEODA x10!") : TR("TESOURO x10!", "¡TESORO x10!")) : TR("PEPITA!", "¡PEPITA!"), s);
+            break;
+        case PR_RESSONANCIA: avisar(a, TR("RESSONÂNCIA!", "¡RESONANCIA!"), TR("Produção de cristal x15 por 20 segundos", "Producción de cristal x15 por 20 segundos")); break;
+        case PR_CALOR:   avisar(a, TR("SUPERAQUECIMENTO!", "¡SOBRECALENTAMIENTO!"), TR("Calor enche 6x mais rápido por 15 segundos", "El calor sube 6x más rápido por 15 segundos")); break;
+        case PR_ERUPCAO: break;  /* o aviso de erupcao ja aparece */
+        case PR_FRENESI: avisar(a, TR("FRENESI x7!", "¡FRENESÍ x7!"), TR("Produção e clique x7 por 20 segundos", "Producción y clic x7 por 20 segundos")); break;
+        case PR_FURIA:   avisar(a, TR("FÚRIA DA PICARETA!", "¡FURIA DEL PICO!"), TR("Clique x25 por 15 segundos", "Clic x25 por 15 segundos")); break;
+        case PR_CRITICO: avisar(a, TR("MIRA PERFEITA!", "¡PUNTERÍA PERFECTA!"), TR("Todo clique é crítico por 15 segundos", "Todo clic es crítico por 15 segundos")); break;
+        case PR_PROMO:   avisar(a, TR("PROMOÇÃO!", "¡OFERTA!"), TR("Máquinas pela metade do preço por 20 segundos", "Máquinas a mitad de precio por 20 segundos")); break;
+        }
     }
 
     jogo_passo(&a->j, dt);
@@ -683,6 +757,15 @@ static void lado_moeda(const App *a)
         sombra(MX, 636, 30, 0xFFFF9A40, 1, s);
     }
 
+    if (j->bonus_t > 0) {
+        const char *nb = j->premio == PR_FURIA ? TR("FÚRIA x25", "FURIA x25") :
+                         j->premio == PR_CRITICO ? TR("SÓ CRÍTICOS", "SOLO CRÍTICOS") :
+                         j->premio == PR_RESSONANCIA ? TR("CRISTAL x15", "CRISTAL x15") :
+                         j->premio == PR_CALOR ? TR("CALOR x6", "CALOR x6") : TR("MÁQUINAS -50%", "MÁQUINAS -50%");
+        snprintf(s, sizeof s, "%s  %ds", nb, (int)j->bonus_t + 1);
+        sombra(MX, frenesi ? 670 : 636, 26, 0xFF80E8FF, 1, s);
+    }
+
     if (j->pepita_viva > 0) {
         float x = (float)j->pepita_x, y = (float)j->pepita_y + sinf(a->t * 6) * 8;
         float v = j->pepita_viva < 2 && fmodf(a->t, 0.2f) < 0.1f ? 0.35f : 1.0f;
@@ -696,7 +779,7 @@ static void linha(const App *a, float y, int sel, int icone, const char *nome, c
 {
     caixa(614, y, 604, 68, 10, sel ? 0xFFF5B82E : 0x00000000);
     caixa(sel ? 617 : 614, y + (sel ? 3 : 0), sel ? 598 : 604, sel ? 62 : 68, 8, sel ? 0xFF48345A : 0x80322442);
-    spr(S_ICONES + icone, 624, y + 6, 56, 56, apagado ? 0xFF50485C : (a->aba == ABA_GARIMPO || a->aba == ABA_PODERES) && a->j.mundo ? (a->j.mundo == 2 ? 0xFFFF9A70 : 0xFF8CE4FF) : 0xFFFFFFFF);
+    spr(S_ICONES + icone, 624, y + 6, 56, 56, apagado ? 0xFF50485C : 0xFFFFFFFF);
     txt(694, y + 9, 22, apagado ? 0xFF8A8298 : 0xFFFFFFFF, 0, nome);
     txt(694, y + 39, 17, CINZA, 0, desc);
 }
@@ -733,6 +816,11 @@ static void cofre(const App *a)
     const Jogo *j = &a->j;
     char s[128], n[32];
     sombra(916, 96, 34, OURO_TXT, 1, "COFRE REAL");
+    /* banco: as barras de ouro de todos os prestigios se acumulam aqui */
+    snprintf(s, sizeof s, TR("No banco: %u barras de ouro  (+%u%% de ouro)", "En el banco: %u lingotes de oro  (+%u%% de oro)"),
+             (unsigned)j->barras, (unsigned)j->barras * 5);
+    spr(S_ICONES + 21, 700, 128, 28, 28, 0xFFFFFFFF);
+    txt(930, 132, 19, OURO_TXT, 1, s);
     if (!jogo_cofre_aberto(j)) {
         spr(S_ICONES + 21, 836, 180, 160, 160, 0xFF50485C);
         txt(916, 370, 24, 0xFFFFFFFF, 1, TR("Trancado", "Cerrado"));
@@ -869,8 +957,8 @@ static void tela_volta(const App *a)
 static void painel(const App *a)
 {
     const Jogo *j = &a->j;
-    static const char *const abas_pt[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio", "Offline", "Cofre" };
-    static const char *const abas_es[NABAS] = { "Minería", "Poderes", "Logros", "Prestigio", "Offline", "Cofre" };
+    static const char *const abas_pt[NABAS] = { "Garimpo", "Clique", "Poderes", "Conquistas", "Prestígio", "Offline", "Cofre" };
+    static const char *const abas_es[NABAS] = { "Minería", "Clic", "Poderes", "Logros", "Prestigio", "Offline", "Cofre" };
     const char *abas[NABAS];
     for (int i = 0; i < NABAS; i++) abas[i] = g_idioma ? abas_es[i] : abas_pt[i];
     if (j->mundo == 1) abas[ABA_GARIMPO] = TR("Cristais", "Cristales");
@@ -878,8 +966,8 @@ static void painel(const App *a)
     char s[128], n[32];
     caixa(600, 24, 632, 636, 16, 0xD0160F20);
     for (int i = 0; i < NABAS; i++) {
-        caixa(610 + i * 102, 36, 98, 40, 10, i == a->aba ? (j->mundo && i == ABA_GARIMPO ? (j->mundo == 2 ? 0xFFFF7A3C : 0xFF60E0FF) : 0xFFF5B82E) : 0xFF322442);
-        txt(659 + i * 102, 47, txt_larg(16, abas[i]) > 92 ? 14 : 16, i == a->aba ? 0xFF2A1800 : 0xFFD8D0E4, 1, abas[i]);
+        caixa(610 + i * 87, 36, 84, 40, 10, i == a->aba ? (j->mundo && i == ABA_GARIMPO ? (j->mundo == 2 ? 0xFFFF7A3C : 0xFF60E0FF) : 0xFFF5B82E) : 0xFF322442);
+        txt(652 + i * 87, 47, txt_larg(16, abas[i]) > 80 ? 13 : 16, i == a->aba ? 0xFF2A1800 : 0xFFD8D0E4, 1, abas[i]);
     }
     mundo_atual = j->mundo;
     int n_lin = linhas(a->aba), r = a->rolagem[a->aba], sel = a->sel[a->aba];
@@ -892,13 +980,42 @@ static void painel(const App *a)
         for (int k = 0; k < VISIVEIS && r + k < n_lin; k++) {
             int i = r + k;
             float y = 88 + k * 76.0f;
-            if (a->aba == ABA_GARIMPO && j->mundo == 2) {
+            if (a->aba == ABA_CLIQUE) {
+                static const char *const NP[3][9] = {
+                    { "Força do clique", "Chance de crítico", "Dano crítico", "Clique Dourado", "Clique de Diamante", "Clique de Rubi", "Clique Lendário", "Clique do Magnata", "Clique Duplo" },
+                    { "Força do clique", "Chance de crítico", "Dano crítico", "Clique de Safira", "Clique de Ametista", "Clique Prisma", "Clique Cósmico", "Eco de Cristal", "Combo Prismático" },
+                    { "Força do clique", "Chance de crítico", "Dano crítico", "Clique de Brasa", "Clique de Obsidiana", "Clique da Fênix", "Clique do Dragão", "Calor Intenso", "Erupção Gigante" }
+                };
+                static const char *const NE[3][9] = {
+                    { "Fuerza del clic", "Chance de crítico", "Daño crítico", "Clic Dorado", "Clic de Diamante", "Clic de Rubí", "Clic Legendario", "Clic del Magnate", "Clic Doble" },
+                    { "Fuerza del clic", "Chance de crítico", "Daño crítico", "Clic de Zafiro", "Clic de Amatista", "Clic Prisma", "Clic Cósmico", "Eco de Cristal", "Combo Prismático" },
+                    { "Fuerza del clic", "Chance de crítico", "Daño crítico", "Clic de Brasa", "Clic de Obsidiana", "Clic del Fénix", "Clic del Dragón", "Calor Intenso", "Erupción Gigante" }
+                };
+                static const char *const DP[3][9] = {
+                    { "+50% no valor do clique", "+1% de chance", "+1x no crítico", "+1 no clique", "+10 no clique", "+100 no clique", "+1.000 no clique", "+0,5% da produção no clique", "+3% de chance de dobrar" },
+                    { "+50% no valor do clique", "+1% de chance", "+1x no crítico", "+1 no clique", "+10 no clique", "+100 no clique", "+1.000 no clique", "+3% de chance de triplicar", "+10% no clique com combo cheio" },
+                    { "+50% no valor do clique", "+1% de chance", "+1x no crítico", "+1 no clique", "+10 no clique", "+100 no clique", "+1.000 no clique", "Calor enche 20% mais rápido", "Erupção rende +20%" }
+                };
+                static const char *const DE[3][9] = {
+                    { "+50% al valor del clic", "+1% de chance", "+1x al crítico", "+1 al clic", "+10 al clic", "+100 al clic", "+1.000 al clic", "+0,5% de la producción al clic", "+3% de chance de duplicar" },
+                    { "+50% al valor del clic", "+1% de chance", "+1x al crítico", "+1 al clic", "+10 al clic", "+100 al clic", "+1.000 al clic", "+3% de chance de triplicar", "+10% al clic con combo lleno" },
+                    { "+50% al valor del clic", "+1% de chance", "+1x al crítico", "+1 al clic", "+10 al clic", "+100 al clic", "+1.000 al clic", "El calor sube 20% más rápido", "La erupción rinde +20%" }
+                };
+                int nv = jogo_clq_nivel(j, i), trava = jogo_clq_travado(j, i);
+                double c = jogo_clq_custo(j, i);
+                double saldo = j->mundo == 2 ? j->magma : j->mundo ? j->cristal : j->ouro;
+                snprintf(s, sizeof s, "%s  -  %d/%d", TR(DP[j->mundo][i], DE[j->mundo][i]), nv, jogo_clq_max(i));
+                if (trava) snprintf(s, sizeof s, "%s", TR("Chegue ao nível 10 do clique anterior", "Llega al nivel 10 del clic anterior"));
+                linha(a, y, i == sel, NGER + i % 12, TR(NP[j->mundo][i], NE[j->mundo][i]), s, trava);
+                if (c > 0) preco(y + 22, c, !trava && saldo >= c, j->mundo);
+                else txt(1204, y + 22, 20, 0xFF70E070, 2, TR("MÁXIMO", "MÁXIMO"));
+            } else if (a->aba == ABA_GARIMPO && j->mundo == 2) {
                 int oculto = i > 0 && !j->gerl[i - 1] && !j->gerl[i] && j->magma_total < GERL[i].custo * 0.5;
                 formatar(GERL[i].producao, n, sizeof n);
                 if (GERL[i].producao < 1) snprintf(n, sizeof n, "0,2");
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERL[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
-                linha(a, y, i == sel, i, oculto ? "???" : NOME(GERL[i]), oculto ? TR("Continue derretendo", "Sigue fundiendo") : s, oculto);
+                linha(a, y, i == sel, 36 + i, oculto ? "???" : NOME(GERL[i]), oculto ? TR("Continue derretendo", "Sigue fundiendo") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->gerl[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 2, i);
@@ -908,7 +1025,7 @@ static void painel(const App *a)
                 if (GERC[i].producao < 1) snprintf(n, sizeof n, "0,2");
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERC[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
-                linha(a, y, i == sel, i, oculto ? "???" : NOME(GERC[i]), oculto ? TR("Continue lapidando", "Sigue tallando") : s, oculto);
+                linha(a, y, i == sel, 22 + i, oculto ? "???" : NOME(GERC[i]), oculto ? TR("Continue lapidando", "Sigue tallando") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->gerc[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 1, i);
@@ -924,17 +1041,15 @@ static void painel(const App *a)
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 0, i);
             } else if (a->aba == ABA_PODERES && j->mundo == 2) {
-                static const int il[NPODL] = { 1, 5, 9, 7, 4, 11 };
-                linha(a, y, i == sel, NGER + il[i], NOME(PODL[i]), DESC(PODL[i]), 0);
+                linha(a, y, i == sel, 44 + i, NOME(PODL[i]), DESC(PODL[i]), 0);
                 if (j->podl[i]) txt(1204, y + 22, 20, 0xFF70E070, 2, TR("ATIVO", "ACTIVO"));
                 else preco(y + 9, PODL[i].custo, j->magma >= PODL[i].custo, 2);
             } else if (a->aba == ABA_PODERES && j->mundo) {
-                static const int ic[NPODC] = { 0, 2, 3, 9, 10, 11 };
-                linha(a, y, i == sel, NGER + ic[i], NOME(PODC[i]), DESC(PODC[i]), 0);
+                linha(a, y, i == sel, 30 + i, NOME(PODC[i]), DESC(PODC[i]), 0);
                 if (j->podc[i]) txt(1204, y + 22, 20, 0xFF70E070, 2, TR("ATIVO", "ACTIVO"));
                 else preco(y + 9, PODC[i].custo, j->cristal >= PODC[i].custo, 1);
             } else if (a->aba == ABA_PODERES) {
-                linha(a, y, i == sel, NGER + i, NOME(POD[i]), DESC(POD[i]), 0);
+                linha(a, y, i == sel, NGER + i % 12, NOME(POD[i]), DESC(POD[i]), 0);
                 if (j->pod[i]) txt(1204, y + 22, 20, 0xFF70E070, 2, TR("ATIVO", "ACTIVO"));
                 else preco(y + 9, POD[i].custo, j->ouro >= POD[i].custo, 0);
             } else {
@@ -946,7 +1061,9 @@ static void painel(const App *a)
             ret(1222, 88, 4, 524, 0x40FFFFFF);
             ret(1222, 88 + 524.0f * r / n_lin, 4, 524.0f * VISIVEIS / n_lin, 0xFFF5B82E);
         }
-        if (a->aba == ABA_CONQUISTAS) {
+        if (a->aba == ABA_CLIQUE)
+            snprintf(s, sizeof s, "%s", TR("Aperte X para melhorar o clique deste mundo", "Pulsa X para mejorar el clic de este mundo"));
+        else if (a->aba == ABA_CONQUISTAS) {
             int q = 0;
             for (int i = 0; i < NCONQ; i++) q += j->conq[i];
             snprintf(s, sizeof s, TR("%d de %d conquistas: +%d%% em todo o ouro", "%d de %d logros: +%d%% en todo el oro"), q, NCONQ, q);
@@ -1130,6 +1247,38 @@ static void rachaduras(float cx, float cy, float raio, float k)
     }
 }
 
+/* moldura hexagonal (pontas laterais) usada na tela de creditos: fundo preto + contorno dourado */
+static void hexa(float cx, float cy, float w, float h, float corte, uint32_t fundo, uint32_t borda, float esp)
+{
+    float px[6] = { cx - w / 2, cx - w / 2 + corte, cx + w / 2 - corte, cx + w / 2, cx + w / 2 - corte, cx - w / 2 + corte };
+    float py[6] = { cy, cy - h / 2, cy - h / 2, cy, cy + h / 2, cy + h / 2 };
+    for (int i = 0; i < 6; i++) tri(cx, cy, px[i], py[i], px[(i + 1) % 6], py[(i + 1) % 6], fundo);
+    for (int i = 0; i < 6; i++) {
+        int j = (i + 1) % 6;
+        risco(px[i], py[i], px[j], py[j], esp, borda);
+    }
+}
+
+/* fundo dos creditos: preto, faixas cinza e faixas douradas nos cantos opostos */
+static void fundo_creditos(float al)
+{
+    ret(-80, -60, 1440, 840, alfa(0xFF050505, al));
+    risco(1000, -60, 1500, 440, 120, alfa(0xFF141414, al));
+    risco(1180, -60, 1500, 260, 70, alfa(0xFF101010, al));
+    risco(-100, 660, 340, 1100, 120, alfa(0xFF131313, al));
+    const uint32_t ouro = 0xFFD9A21B, escuro = 0xFF8A5E0C;
+    /* canto superior esquerdo */
+    risco(-60, 300, 300, -60, 70, alfa(escuro, al));
+    risco(-50, 250, 250, -50, 62, alfa(ouro, al));
+    risco(40, 200, 310, -70, 10, alfa(0xFFF0C040, al));
+    risco(-30, 380, 110, 240, 6, alfa(ouro, al));
+    /* canto inferior direito */
+    risco(1340, 420, 980, 780, 70, alfa(escuro, al));
+    risco(1330, 470, 1030, 770, 62, alfa(ouro, al));
+    risco(1240, 520, 970, 790, 10, alfa(0xFFF0C040, al));
+    risco(1320, 340, 1170, 490, 6, alfa(ouro, al));
+}
+
 static void tela_creditos(const App *a)
 {
     float t = INTRO_DUR - a->intro_t;
@@ -1151,6 +1300,10 @@ static void tela_creditos(const App *a)
         sombra(640, 600, 34, alfa(OURO_TXT, entra), 1, "GOLD CLICKER");
     }
 
+    if (a->estourou) {
+        float d0 = t - INTRO_ESTOURO;
+        fundo_creditos((d0 / 0.45f > 1 ? 1 : d0 / 0.45f) * sai);
+    }
     for (int i = 0; i < NPART; i++) {
         const Part *p = &a->part[i];
         if (p->vida <= 0) continue;
@@ -1166,12 +1319,23 @@ static void tela_creditos(const App *a)
         float d = t - INTRO_ESTOURO;
         float k = d / 0.45f > 1 ? 1 : d / 0.45f;
         float pulo = k < 0.7f ? k / 0.7f * 1.18f : 1.18f - (k - 0.7f) / 0.3f * 0.18f;  /* passa e volta */
-        spr(S_BRILHO, 240, -40, 800, 800, alfa(0x80FFB428, k * sai));
-        spr_rot(S_RAIOS, 640, 360, 900, a->t * 0.3f, alfa(0x50FFD860, k * sai));
-        txt(640, 220, 30, alfa(CINZA, k * sai), 1, TR("CRÉDITOS", "CRÉDITOS"));
-        float px = 150 * pulo + 1;
-        sombra(640, 360 - px * 0.6f, px, alfa(OURO_TXT, sai), 1, "redzin");
-        sombra(640, 500, 28, alfa(0xFFFFFFFF, k * sai), 1, "GOLD CLICKER");
+        float al = k * sai;
+        const uint32_t BORDA = 0xFFE6B422, PRETO = 0xFF050505;
+        /* CREDITOS */
+        risco(140, 180, 350, 180, 5, alfa(BORDA, al));
+        risco(930, 180, 1140, 180, 5, alfa(BORDA, al));
+        hexa(640, 180, 440, 66, 34, alfa(PRETO, al), alfa(BORDA, al), 4);
+        sombra(640, 180 - 16, 34, alfa(OURO_TXT, al), 1, TR("CRÉDITOS", "CRÉDITOS"));
+        /* Created by + nome */
+        sombra(640, 262, 44, alfa(0xFFFFFFFF, al), 1, "Created by");
+        float px = 64 * pulo + 1;
+        hexa(640, 385, 900, 112, 60, alfa(PRETO, al), alfa(BORDA, al), 4);
+        sombra(640, 385 - px * 0.62f, px, alfa(OURO_TXT, al), 1, "reddit: pllucas5532");
+        /* GOLD CLICKER */
+        risco(140, 505, 380, 505, 5, alfa(BORDA, al));
+        risco(900, 505, 1140, 505, 5, alfa(BORDA, al));
+        hexa(640, 505, 410, 58, 30, alfa(PRETO, al), alfa(BORDA, al), 4);
+        sombra(640, 505 - 15, 30, alfa(OURO_TXT, al), 1, "GOLD CLICKER");
         if (d < 0.5f) ret(-80, -60, 1440, 840, alfa(0xFFFFFFFF, 1 - d / 0.5f));    /* clarao */
     }
 }
@@ -1226,47 +1390,89 @@ static void tela_saves(const App *a)
     }
 }
 
+/* ouro por extenso com pontos (1.000.000), como na arte; numero gigante cai no formato curto do jogo */
+static void ouro_cheio(double v, char *o, size_t cap)
+{
+    if (v < 0 || v >= 1e15) { formatar(v, o, cap); return; }
+    unsigned long long x = (unsigned long long)v;
+    char t[32]; int n = snprintf(t, sizeof t, "%llu", x), k = 0;
+    char r[48];
+    for (int i = 0; i < n; i++) {
+        if (i && (n - i) % 3 == 0) r[k++] = '.';
+        r[k++] = t[i];
+    }
+    r[k] = 0;
+    snprintf(o, cap, "%s", r);
+}
+
 static void tela_ranking(const App *a)
 {
-    char s[128], n[32];
+    /* arte: arte/mapa_ranking.png (1672x941 original). Aqui so entram nomes, ouro e a posicao do jogador. */
+    static const float CY[5] = { 333, 437, 528, 614, 696 };      /* centro de cada linha na imagem original */
+    const float K = 1280.0f / 1672.0f;
+    char s[64], n[32];
     float pulso = 0.5f + 0.5f * sinf(a->t * 3);
-    ret(0, 0, 1280, 720, 0xC0080410);
-    caixa(240, 50, 800, 620, 24, 0xF02A1C3C);
-    sombra(640, 74, 44, OURO_TXT, 1, TR("Ranking Mundial", "Ranking Mundial"));
-    txt(640, 128, 18, 0xFFC8BCAC, 1, TR("Quem tem mais ouro no mundo todo", "Quien tiene más oro en todo el mundo"));
-    if (a->rank_estado == RANK_CARREGANDO) {
-        spr_rot(S_RAIOS, 640, 360, 160, a->t * 2, 0x60FFD860);
-        txt(640, 345, 24, 0xFFFFFFFF, 1, TR("Conectando...", "Conectando..."));
-    } else if (a->rank_estado == RANK_SEM_CHAVE) {
-        txt(640, 320, 22, 0xFFFFB0A0, 1, TR("Ranking ainda não configurado.", "Ranking aún no configurado."));
-        txt(640, 356, 18, 0xFFE8E4F0, 1, TR("Coloque as chaves do dreamlo em rede_config.h", "Pon las claves de dreamlo en rede_config.h"));
-    } else if (a->rank_estado == RANK_ERRO) {
-        txt(640, 320, 22, 0xFFFFB0A0, 1, TR("Sem conexão com o servidor.", "Sin conexión con el servidor."));
-        txt(640, 356, 18, 0xFFE8E4F0, 1, TR("Verifique o cabo/Wi-Fi e aperte Y.", "Revisa el cable/Wi-Fi y pulsa Y."));
-    } else if (a->rank_n == 0) {
-        txt(640, 340, 22, 0xFFFFFFFF, 1, TR("Ninguém no ranking ainda. Seja o primeiro!", "Nadie en el ranking todavía. Sé el primero!"));
-    } else {
-        static const uint32_t COR[3] = { 0xFFFFD23C, 0xFFD8E0E8, 0xFFE09A5A };
-        for (int i = 0; i < a->rank_n && i < RANK_MAX; i++) {
-            float y = 168 + i * 44;
-            int eu = a->rank_eu[0] && strcmp(a->rank[i].nome, a->rank_eu) == 0;
-            if (eu) caixa(270, y - 4, 740, 40, 12, alfa(0xFF3C6A3C, 0.6f + 0.3f * pulso));
-            else if (i % 2 == 0) caixa(270, y - 4, 740, 40, 12, 0x30FFFFFF);
-            uint32_t c = i < 3 ? COR[i] : 0xFFF4E8D0;
-            if (i == 0) spr(S_MOEDA, 282, y - 2, 34, 34, 0xFFFFFFFF);
-            snprintf(s, sizeof s, "%d.", i + 1);
-            txt(350, y, 26, c, 2, s);
-            txt(366, y, 26, c, 0, a->rank[i].nome);
-            formatar(a->rank[i].pontos, n, sizeof n);
-            txt(990, y, 26, c, 2, n);
+    ret(0, 0, 1280, 720, 0xFF080410);
+    spr(S_MAPA_RANKING, 0, 0, 1280, 720, 0xFFFFFFFF);
+
+    /* mundos 2 e 3: cobre os textos e moedas de ouro da arte */
+    if (a->rank_mundo) {
+        int lv = a->rank_mundo == 2;
+        caixa(872, 162, 240, 34, 4, 0xFFFFC818);
+        sombra(990, 164, 26, 0xFFFFFFFF, 1, lv ? TR("Lava Total", "Lava Total") : TR("Cristal Total", "Cristal Total"));
+        caixa(660, 594, 190, 34, 4, 0xFFF8A810);
+        sombra(755, 596, 26, 0xFFFFFFFF, 1, lv ? TR("Sua Lava:", "Tu Lava:") : TR("Seu Cristal:", "Tu Cristal:"));
+        static const float IY[6] = { 254, 333, 402, 469, 530, 609 };
+        for (int i = 0; i < 6; i++) {
+            if (lv) rocha(0, 1092, IY[i] - 26, 52, 1);
+            else gema(0, 1092, IY[i] - 26, 52, 1);
         }
     }
-    if (a->rank_eu[0]) snprintf(s, sizeof s, TR("Você: %s", "Tú: %s"), a->rank_eu);
-    else snprintf(s, sizeof s, "%s", TR("Entre num perfil do Xbox para aparecer", "Inicia sesión en un perfil para aparecer"));
-    txt(640, 612, 17, 0xFFC8BCAC, 1, s);
-    float x = 500;
-    botao(x, 636, "Y", 0xFFC99A10, TR("Atualizar", "Actualizar"), &x);
-    botao(x, 636, "B", 0xFFB84040, TR("Voltar", "Volver"), &x);
+
+    if (a->rank_estado == RANK_CARREGANDO) {
+        spr_rot(S_RAIOS, 640, 330, 150, a->t * 2, 0x60FFD860);
+        sombra(640, 312, 26, 0xFFFFFFFF, 1, TR("Conectando...", "Conectando..."));
+    } else if (a->rank_estado == RANK_SEM_CHAVE) {
+        sombra(640, 300, 24, 0xFFFFB0A0, 1, TR("Ranking ainda não configurado.", "Ranking aún no configurado."));
+        sombra(640, 340, 18, 0xFFE8E4F0, 1, TR("Coloque as chaves do dreamlo em rede_config.h", "Pon las claves de dreamlo en rede_config.h"));
+    } else if (a->rank_estado == RANK_ERRO) {
+        sombra(640, 300, 24, 0xFFFFB0A0, 1, TR("Sem conexão com o servidor.", "Sin conexión con el servidor."));
+        sombra(640, 340, 18, 0xFFE8E4F0, 1, TR("Verifique o cabo/Wi-Fi e aperte Y.", "Revisa el cable/Wi-Fi y pulsa Y."));
+    } else if (a->rank_n == 0) {
+        sombra(640, 312, 24, 0xFFFFFFFF, 1, TR("Ninguém no ranking ainda. Seja o primeiro!", "Nadie en el ranking todavía. Sé el primero!"));
+    } else {
+        for (int i = 0; i < a->rank_n && i < 5; i++) {
+            float cy = CY[i] * K;
+            int eu = a->rank_eu[0] && strcmp(a->rank[i].nome, a->rank_eu) == 0;
+            if (eu) caixa(395 * K, cy - 30 * K, 740 * K, 60 * K, 10, alfa(0xFF60E060, 0.10f + 0.14f * pulso));
+            uint32_t c = eu ? 0xFFFFF060 : 0xFFFFFFFF;
+            sombra(422 * K, cy - 18, 30, c, 0, a->rank[i].nome);
+            ouro_cheio(a->rank[i].pontos, n, sizeof n);
+            sombra((i < 1 ? 1412 : 1396) * K, cy - 18, 30, c, 2, n);
+        }
+    }
+
+    /* rodape: posicao e ouro do jogador (o maior ouro total entre os 3 saves) */
+    {
+        int pos = 0;
+        for (int i = 0; i < a->rank_n && i < RANK_MAX; i++)
+            if (a->rank_eu[0] && strcmp(a->rank[i].nome, a->rank_eu) == 0) { pos = i + 1; break; }
+        if (pos) snprintf(s, sizeof s, "%dº", pos); else snprintf(s, sizeof s, "--");
+        sombra(692 * K, 797 * K - 28, 46, 0xFFFFF020, 1, s);
+        ouro_cheio(a->rank_pontos, n, sizeof n);
+        sombra(1415 * K, 797 * K - 20, 34, 0xFFFFF020, 2, n);
+    }
+    float x = 100;
+    botao(x, 676, "Y", 0xFFC99A10, TR("Atualizar", "Actualizar"), &x);
+    botao(x + 30, 676, "LB", 0xFF505060, "", &x);
+    for (int w = 0; w < 3; w++) {
+        static const char *const M[3] = { "Mundo 1", "Mundo 2", "Mundo 3" };
+        caixa(x + 10, 672, 120, 36, 10, w == a->rank_mundo ? 0xFFF5B82E : 0xC0322442);
+        sombra(x + 70, 678, 20, 0xFFFFFFFF, 1, M[w]);
+        x += 130;
+    }
+    botao(x + 20, 676, "RB", 0xFF505060, "", &x);
+    if (!a->rank_eu[0]) txt(x, 680, 16, 0xFFC8BCAC, 0, TR("Entre num perfil do Xbox para aparecer", "Inicia sesión en un perfil para aparecer"));
 }
 
 static void tela_lobby(const App *a)
@@ -1311,7 +1517,39 @@ static void tela_lobby(const App *a)
     formatar(j->total_geral, n, sizeof n);
     snprintf(s, sizeof s, TR("Ouro total: %s   Prestígios: %u", "Oro total: %s   Prestigios: %u"), n, (unsigned)j->prestigios);
     txt(902, 632, 17, 0xE0F4E8D0, 1, s);
+    sombra(1262, 676, 22, 0xFFE6B422, 2, "Created by reddit: pllucas5532");
     botao(1010, 24, "Y", 0xFFC99A10, TR("Ranking", "Ranking"), 0);
+}
+
+static void interruptor(float x, float y, int on)
+{
+    const float w = 249, h = 64;
+    caixa(x, y, w, h, h / 2, on ? 0xFF2BD050 : 0xFF6E6884);
+    caixa(x + 4, y + 4, w - 8, h - 8, h / 2 - 4, on ? 0xFF179A33 : 0xFF4A435E);
+    const char *t = on ? TR("Ligado", "Activado") : TR("Desligado", "Desactivado");
+    txt(on ? x + 84 : x + w - 84, y + 16, 26, 0xFFFFFFFF, 1, t);
+    caixa(on ? x + w - 60 : x + 6, y + 6, 52, 52, 26, 0xFFFFFFFF);
+}
+
+static void tela_config(const App *a)
+{
+    const Jogo *j = &a->j;
+    float pulso = 0.5f + 0.5f * sinf(a->t * 3);
+    static const float RY[3][2] = { { 233, 337 }, { 341, 440 }, { 444, 544 } };
+    spr(S_MAPA_CONFIG, 0, 0, 1280, 720, 0xFFFFFFFF);
+    int sel = a->config_sel;
+    if (sel < 3) {
+        float y = RY[sel][0], h = RY[sel][1] - RY[sel][0];
+        caixa(142, y, 999, h, 14, alfa(0xFFF5B82E, 0.10f + 0.10f * pulso));
+        ret(142, y, 999, 3, alfa(0xFFF5B82E, 0.7f)); ret(142, y + h - 3, 999, 3, alfa(0xFFF5B82E, 0.7f));
+        ret(142, y, 3, h, alfa(0xFFF5B82E, 0.7f)); ret(1138, y, 3, h, alfa(0xFFF5B82E, 0.7f));
+    } else {
+        float x = sel == 3 ? 188 : 727, w = 402 - (sel == 3 ? 0 : 33), y = 593, h = 85;
+        spr(S_BRILHO, x - 40, y - 34, w + 80, h + 68, alfa(0xFFFFC040, 0.30f + 0.25f * pulso));
+    }
+    interruptor(865, 257, j->musica);
+    interruptor(865, 359, j->efeitos);
+    sombra(935, 480, 26, 0xFFFFFFFF, 1, j->idioma ? "Español" : "Português");
 }
 
 void app_desenhar(const App *a)
@@ -1321,6 +1559,7 @@ void app_desenhar(const App *a)
     if (a->intro_t > 0) { tela_creditos(a); return; }
     if (a->lobby) {
         if (a->tela_saves) tela_saves(a);
+        else if (a->config) tela_config(a);
         else if (a->mapa) tela_mapa(a);
         else tela_lobby(a);
         if (a->ranking) tela_ranking(a);

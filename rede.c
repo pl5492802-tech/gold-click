@@ -20,11 +20,14 @@ static int ocupado, pronto, estado;          /* estado: RANK_* */
 static RankLinha lido[RANK_MAX];
 static int nlido;
 static char p_nome[24];
-static double p_pontos;
+static double p_pontos[3];
+static int p_mundo;
+static const char *const PRIV[3] = { DREAMLO_PRIVADA, DREAMLO_PRIVADA_2, DREAMLO_PRIVADA_3 };
+static const char *const PUB[3]  = { DREAMLO_PUBLICA, DREAMLO_PUBLICA_2, DREAMLO_PUBLICA_3 };
 
-static int chaves_ok(void)
+static int chaves_ok(int m)
 {
-    return strncmp(DREAMLO_PRIVADA, "COLE_AQUI", 9) != 0 && strncmp(DREAMLO_PUBLICA, "COLE_AQUI", 9) != 0;
+    return strncmp(PRIV[m], "COLE_AQUI", 9) != 0 && strncmp(PUB[m], "COLE_AQUI", 9) != 0;
 }
 
 /* GET simples; corpo da resposta em saida. 1 se deu certo */
@@ -89,14 +92,16 @@ static void *trabalho(void *x)
     char caminho[256];
     RankLinha tmp[RANK_MAX];
     int n = 0, est;
-    if (!chaves_ok()) est = RANK_SEM_CHAVE;
+    /* envia a pontuacao dos tres mundos e baixa o Top do mundo aberto */
+    for (int m = 0; m < 3; m++) {
+        if (!chaves_ok(m) || !p_nome[0] || p_pontos[m] <= 0) continue;
+        long sc = (long)(log10(p_pontos[m] + 1) * 1e6);
+        snprintf(caminho, sizeof caminho, "/lb/%s/add/%s/%ld", PRIV[m], p_nome, sc);
+        http_get(caminho, corpo, sizeof corpo);
+    }
+    if (!chaves_ok(p_mundo)) est = RANK_SEM_CHAVE;
     else {
-        if (p_nome[0] && p_pontos > 0) {
-            long sc = (long)(log10(p_pontos + 1) * 1e6);
-            snprintf(caminho, sizeof caminho, "/lb/%s/add/%s/%ld", DREAMLO_PRIVADA, p_nome, sc);
-            http_get(caminho, corpo, sizeof corpo);   /* se falhar, ainda tenta mostrar o Top */
-        }
-        snprintf(caminho, sizeof caminho, "/lb/%s/pipe/0/%d", DREAMLO_PUBLICA, RANK_MAX);
+        snprintf(caminho, sizeof caminho, "/lb/%s/pipe/0/%d", PUB[p_mundo], RANK_MAX);
         if (http_get(caminho, corpo, sizeof corpo)) { n = ler_pipe(corpo, tmp); est = RANK_OK; }
         else est = RANK_ERRO;
     }
@@ -107,7 +112,7 @@ static void *trabalho(void *x)
     return NULL;
 }
 
-void rede_ranking_pedir(const char *nome, double pontos)
+void rede_ranking_pedir(const char *nome, const double pontos[3], int mundo)
 {
     pthread_mutex_lock(&trava);
     if (ocupado) { pthread_mutex_unlock(&trava); return; }
@@ -121,7 +126,8 @@ void rede_ranking_pedir(const char *nome, double pontos)
             else if (ch == ' ') p_nome[k++] = '_';
         }
     p_nome[k] = 0;
-    p_pontos = pontos;
+    memcpy(p_pontos, pontos, sizeof p_pontos);
+    p_mundo = mundo;
     pthread_mutex_unlock(&trava);
     pthread_t t;
     if (pthread_create(&t, NULL, trabalho, NULL) == 0) pthread_detach(t);

@@ -75,3 +75,11 @@ RANKING MUNDIAL ONLINE (Y no lobby)
 Ao abrir o ranking, o jogo envia o maior "ouro total" entre os 3 saves e mostra o Top 10.
 rede.c: conexao HTTP numa thread (o jogo nao trava)    rede_config.h: chaves
 Obs.: a chave privada fica dentro do .xex; nao divulgue o arquivo do placar.
+
+TELA DE RANKING (atualizacao)
+- Nova arte: arte/mapa_ranking.png (titulo RANKING com trofeu e coroa, botao Voltar, tabela e rodape "Sua Posicao / Seu Ouro").
+- app.c (tela_ranking) so escreve por cima da arte: nome e ouro (com pontos, ex. 1.000.000) das 5 primeiras linhas, a posicao e o ouro do jogador no rodape.
+  A linha do proprio jogador (mesmo gamertag) fica destacada. Y atualiza, B ou BACK volta.
+- "Sua Posicao" mostra a colocacao dentro do Top 10 do dreamlo; fora dele aparece "--". "Seu Ouro" e o maior ouro total entre os 3 saves.
+- Para trocar a arte: substitua arte/mapa_ranking.png (16:9, sem os textos de exemplo) e rode python3 gerar_arte.py.
+- gerar_arte.py agora inclui os caracteres º e ª na fonte.

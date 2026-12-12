@@ -17,6 +17,9 @@ enum { P_FERRO, P_LUVA, P_PEPITA, P_ACO, P_IMA, P_TURNO, P_AUTO, P_MIDAS, P_DIAM
 enum { EV_CLIQUE = 1, EV_CRITICO = 2, EV_COMPRA = 4, EV_CONQUISTA = 8, EV_PEPITA_SURGIU = 16,
        EV_PEPITA = 32, EV_PRESTIGIO = 64, EV_NEGADO = 128, EV_ERUPCAO = 256 };
 
+/* premios da pepita */
+enum { PR_OURO, PR_FRENESI, PR_FURIA, PR_CRITICO, PR_PROMO, PR_TESOURO, PR_RESSONANCIA, PR_ERUPCAO, PR_CALOR };
+
 typedef struct { const char *nome, *desc; double custo, producao; const char *nome_es, *desc_es; } Gerador;
 typedef struct { const char *nome, *desc; double custo; const char *nome_es, *desc_es; } Poder;
 typedef struct { const char *nome, *desc, *nome_es, *desc_es; } Conquista;
@@ -61,7 +64,13 @@ typedef struct {
     float pepita_t;           /* tempo ate surgir a proxima */
     float pepita_viva;        /* > 0: pepita na tela */
     float frenesi;            /* > 0: producao e clique x7 */
+    uint8_t clq[9];           /* melhorador de clique: [mundo*3 + 0 forca, 1 chance, 2 dano] (gravado) */
+    uint8_t dourado[3];       /* Clique Dourado: +1 no clique por nivel, um por mundo (gravado) */
+    uint8_t tiers[9];         /* Diamante, Rubi e Lendario: [mundo*3 + tier] (gravado) */
+    uint8_t extra[6];         /* dois cliques exclusivos por mundo: [mundo*2 + 0/1] (gravado) */
     float auto_t;
+    float bonus_t;            /* > 0: bonus temporario da pepita (nao vai pro save) */
+    int premio;               /* PR_*: o que a ultima pepita deu */
     int pepita_x, pepita_y;
     uint32_t rng;
     unsigned eventos;         /* EV_*: quem le zera */
@@ -86,6 +95,11 @@ int    jogo_cofre_aberto(const Jogo *j);
 double jogo_custo_macica(const Jogo *j);
 int    jogo_comprar_macica(Jogo *j);
 int    jogo_pegar_pepita(Jogo *j);
+int    jogo_clq_max(int k);
+double jogo_clq_custo(const Jogo *j, int k);      /* do mundo atual */
+int    jogo_comprar_clq(Jogo *j, int k);
+int    jogo_clq_nivel(const Jogo *j, int k);
+int    jogo_clq_travado(const Jogo *j, int k);     /* precisa de 10 niveis do clique anterior */
 int    jogo_cristal_aberto(const Jogo *j);
 double jogo_cristal_por_segundo(const Jogo *j);
 double jogo_cristal_por_clique(const Jogo *j);  /* sem critico */
@@ -120,7 +134,11 @@ int    jogo_prestigiar(Jogo *j);
 #define SAVE_TAM_V3 (SAVE_TAM_V2 + 2 * 8 + NGER * 4 + 1)   /* com o Mundo de Cristal */
 #define SAVE_TAM_V4 (SAVE_TAM_V3 + NPODC)               /* com os poderes de cristal */
 #define SAVE_TAM_V5 (SAVE_TAM_V4 + 2 * 8 + NGER * 4 + NPODL)   /* com o Mundo de Lava */
-#define SAVE_TAM (SAVE_TAM_V5 + 8 + 2)                          /* com a hora e o ganho offline */
+#define SAVE_TAM_V6 (SAVE_TAM_V5 + 8 + 2)                          /* com a hora e o ganho offline */
+#define SAVE_TAM_V7 (SAVE_TAM_V6 + 9)
+#define SAVE_TAM_V8 (SAVE_TAM_V7 + 3)
+#define SAVE_TAM_V9 (SAVE_TAM_V8 + 9)
+#define SAVE_TAM (SAVE_TAM_V9 + 6)                             /* com o melhorador de clique */
 void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM]);
 int  jogo_carregar(Jogo *j, const uint8_t *b, int n);   /* 1 se o arquivo vale */
 

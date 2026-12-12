@@ -5,7 +5,7 @@
 
 enum { C_A = 1, C_B = 2, C_X = 4, C_Y = 8, C_LB = 16, C_RB = 32, C_RT = 64, C_START = 128,
        C_CIMA = 256, C_BAIXO = 512, C_ESQ = 1024, C_DIR = 2048, C_BACK = 4096, C_LT = 8192 };
-enum { ABA_GARIMPO, ABA_PODERES, ABA_CONQUISTAS, ABA_PRESTIGIO, ABA_OFFLINE, ABA_COFRE, NABAS };
+enum { ABA_GARIMPO, ABA_CLIQUE, ABA_PODERES, ABA_CONQUISTAS, ABA_PRESTIGIO, ABA_OFFLINE, ABA_COFRE, NABAS };
 #define NPART 140
 #define INTRO_DUR 7.5f     /* abertura */
 #define INTRO_ESTOURO 3.8f /* quando a moeda estoura */
@@ -24,6 +24,7 @@ typedef struct {
     Jogo j;
     int aba, sel[NABAS], rolagem[NABAS];
     int pausa, pausa_sel;
+    int config, config_sel; /* tela Configuracoes do lobby: 0 musica, 1 efeitos, 2 idioma, 3 restaurar, 4 voltar */
     int mapa, mapa_sel;    /* mapa de mundos (BACK) */
     float mapa_neg;        /* > 0: tentou entrar num mundo trancado */
     float intro_t;         /* > 0: tela de creditos na abertura */
@@ -52,6 +53,8 @@ typedef struct {
     int rank_pedir;        /* pedido para a plataforma: enviar pontuacao e baixar o Top */
     double rank_pontos;    /* melhor ouro total entre os saves (vai para o ranking) */
     int rank_estado, rank_n;
+    int rank_mundo;        /* aba do ranking: 0 ouro, 1 cristal, 2 lava */
+    double rank_todos[3];  /* melhor total de cada mundo entre os saves */
     RankLinha rank[RANK_MAX];
     char rank_eu[24];      /* gamertag de quem esta jogando ("" = ninguem entrou) */           /* o que rendeu enquanto o console ficou desligado */
 } App;
