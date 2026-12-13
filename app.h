@@ -5,7 +5,8 @@
 
 enum { C_A = 1, C_B = 2, C_X = 4, C_Y = 8, C_LB = 16, C_RB = 32, C_RT = 64, C_START = 128,
        C_CIMA = 256, C_BAIXO = 512, C_ESQ = 1024, C_DIR = 2048, C_BACK = 4096, C_LT = 8192 };
-enum { ABA_GARIMPO, ABA_PODERES, ABA_CONQUISTAS, ABA_PRESTIGIO, ABA_OFFLINE, ABA_COFRE, NABAS };
+enum { ABA_GARIMPO, ABA_PODERES, ABA_CONQUISTAS, ABA_PRESTIGIO, ABA_OFFLINE, ABA_COFRE, ABA_ASCENSAO, NABAS };
+#define ASC_SEGURAR 3.0f   /* segundos segurando X para ascender */
 #define NPART 140
 #define INTRO_DUR 7.5f     /* abertura */
 #define INTRO_ESTOURO 3.8f /* quando a moeda estoura */
@@ -51,6 +52,7 @@ typedef struct {
     int volta;             /* 1 = acabou de abrir, 2 = tela "bem-vindo de volta" aberta */
     Retorno ret;
     int ranking;           /* tela do ranking mundial aberta (Y no lobby) */
+    int rank_visto;        /* abriu o ranking antes de escolher o save: conta para a conquista ao entrar */
     int rank_pedir;        /* pedido para a plataforma: enviar pontuacao e baixar o Top */
     double rank_pontos;    /* melhor ouro total entre os saves (vai para o ranking) */
     int rank_estado, rank_n;

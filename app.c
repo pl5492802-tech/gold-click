@@ -282,6 +282,7 @@ void app_slot_ativar(App *a, int slot, const Jogo *j, int existe)
         a->j.mundo = 0;
         avisar(a, TR("NOVO SAVE", "NUEVA PARTIDA"), TR("Sua jornada começa no Mundo da Moeda", "Tu aventura comienza en el Mundo de la Moneda"));
     }
+    if (a->rank_visto) { a->j.rank_vezes++; a->rank_visto = 0; }
     app_slot_info(a, slot, &a->j, 1);
     a->tela_saves = 0;
     a->lobby = 0;
@@ -332,8 +333,12 @@ static void mover(App *a, int d)
 }
 
 /* abre a tela do ranking (do lobby ou do menu de pausa) e pede os dados */
+static void conq_recompensa(const Conquista *c, char *s, int n);
+
 static void abrir_ranking(App *a)
 {
+    if (a->slot_ativo >= 0) a->j.rank_vezes++;   /* conquista Competidor */
+    else a->rank_visto = 1;
     double m[3] = { 0, 0, 0 };
     for (int i = 0; i < 3; i++) {
         const Jogo *j = a->slot_ativo == i ? &a->j : &a->saves[i];
@@ -380,7 +385,15 @@ static void pausa(App *a, unsigned novo)
     else if (a->pausa_sel == 5) { a->pausa = 0; a->mapa = 1; a->mapa_sel = a->j.mundo; }
     else if (a->pausa_sel == 6) { a->pausa = 0; a->rank_da_pausa = 1; abrir_ranking(a); }
     else if (a->pausa_sel == 7) { a->j.idioma ^= 1; g_idioma = a->j.idioma; }
-    else a->sair = 1;
+    else {                                        /* Salvar e voltar ao lobby (sair do jogo e so no botao Sair do lobby) */
+        a->pausa = 0;
+        a->mapa = a->ranking = a->rank_da_pausa = 0;
+        a->lobby = 1; a->lobby_sel = 0; a->lobby_fase = 0;
+        memset(a->part, 0, sizeof a->part);
+        memset(a->flut, 0, sizeof a->flut);
+        a->aperto = a->tremor = 0;
+        if (a->slot_ativo >= 0) app_slot_info(a, a->slot_ativo, &a->j, 1);   /* a selecao de saves mostra o estado atual */
+    }
     a->gravar = 1;
 }
 
@@ -610,6 +623,7 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
             a->gravar = 1;
         }
         if (a->aba == ABA_PRESTIGIO && !jogo_barras_ganhas(&a->j)) a->j.eventos |= EV_NEGADO;
+        if (a->aba == ABA_ASCENSAO && !jogo_estrelas_ganhas(&a->j)) a->j.eventos |= EV_NEGADO;
     }
     if (a->aba == ABA_PRESTIGIO && (seg & C_X) && jogo_barras_ganhas(&a->j)) {
         if ((a->segurar_x += dt) >= 2.0f) {
@@ -619,6 +633,23 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
             if (a->j.prestigios == PRESTIGIOS_COFRE) avisar(a, TR("COFRE E MUNDO DE CRISTAL!", "¡COFRE Y MUNDO DE CRISTAL!"), TR("Aperte BACK para ir ao Mundo de Cristal", "Pulsa BACK para ir al Mundo de Cristal"));
             else avisar(a, TR("PRESTÍGIO!", "¡PRESTIGIO!"), TR("Suas barras de ouro aumentam tudo", "Tus lingotes de oro lo aumentan todo"));
             espalhar(a, MX, MY, 60, 0);
+        }
+    } else if (a->aba == ABA_ASCENSAO && (seg & C_X) && jogo_estrelas_ganhas(&a->j)) {
+        if ((a->segurar_x += dt) >= ASC_SEGURAR) {
+            uint32_t antes = a->j.estrelas;
+            jogo_ascender(&a->j);
+            a->segurar_x = -1000;
+            a->gravar = 1;
+            a->lava_avisada = 0;
+            a->mapa = 0; a->aba = ABA_GARIMPO;
+            memset(a->sel, 0, sizeof a->sel); memset(a->rolagem, 0, sizeof a->rolagem);
+            memset(a->part, 0, sizeof a->part); memset(a->flut, 0, sizeof a->flut);
+            if (antes < ESTRELAS_FINAL && a->j.estrelas >= ESTRELAS_FINAL)
+                avisar(a, TR("COROA ETERNA!", "¡CORONA ETERNA!"), TR("Você chegou ao topo. O jogo continua!", "Llegaste a la cima. ¡El juego continúa!"));
+            else
+                avisar(a, TR("ASCENSÃO!", "¡ASCENSIÓN!"), TR("As estrelas aumentam tudo para sempre", "Las estrellas lo aumentan todo para siempre"));
+            espalhar(a, MX, MY, 80, 0);
+            a->tremor = 1;
         }
     } else a->segurar_x = 0;
 
@@ -655,13 +686,19 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
     }
     if (!a->lava_avisada && jogo_lava_aberto(&a->j)) {
         a->lava_avisada = 1;
-        if (!a->j.magma_total) {
+        if (!jogo_magma_run(&a->j)) {
             avisar(a, TR("O VULCÃO DESPERTOU!", "¡EL VOLCÁN DESPERTÓ!"), TR("Aperte BACK para ir ao Mundo de Lava", "Pulsa BACK para ir al Mundo de Lava"));
             a->eventos |= EV_PRESTIGIO;
         }
     }
     if (a->eventos & EV_CONQUISTA)
-        avisar(a, TR("CONQUISTA DESBLOQUEADA", "LOGRO DESBLOQUEADO"), NOME(CONQ[a->j.ultima_conquista]));
+    {
+        const Conquista *c = &CONQ[a->j.ultima_conquista];
+        char rc[40], sub[96];
+        conq_recompensa(c, rc, sizeof rc);
+        snprintf(sub, sizeof sub, c->rec ? "%s  (+%d%%  |  %s)" : "%s  (+%d%%)", NOME(*c), c->pts, rc);
+        avisar(a, TR("CONQUISTA DESBLOQUEADA", "LOGRO DESBLOQUEADO"), sub);
+    }
 
     animar(a, dt);
 }
@@ -835,13 +872,17 @@ static void lado_moeda(const App *a)
     }
 }
 
+static float desc_max;   /* > 0: a descricao encolhe ate caber nessa largura (conquistas com recompensa) */
+
 static void linha(const App *a, float y, int sel, int icone, const char *nome, const char *desc, int apagado)
 {
+    int px = 17;
+    while (desc_max > 0 && px > 11 && txt_larg(px, desc) > desc_max) px--;
     caixa(614, y, 604, 68, 10, sel ? 0xFFF5B82E : 0x00000000);
     caixa(sel ? 617 : 614, y + (sel ? 3 : 0), sel ? 598 : 604, sel ? 62 : 68, 8, sel ? 0xFF48345A : 0x80322442);
     spr(S_ICONES + icone, 624, y + 6, 56, 56, apagado ? 0xFF50485C : 0xFFFFFFFF);
     txt(694, y + 9, 22, apagado ? 0xFF8A8298 : 0xFFFFFFFF, 0, nome);
-    txt(694, y + 39, 17, CINZA, 0, desc);
+    txt(694, y + 39, px, CINZA, 0, desc);
 }
 
 static void preco(float y, double custo, int pode, int cristal)   /* cristal: 0 ouro, 1 cristal, 2 lava */
@@ -1014,11 +1055,71 @@ static void tela_volta(const App *a)
     botao(560, 516, "A", 0xFF3C9A3C, TR("Continuar", "Continuar"), 0);
 }
 
+/* recompensa de uma conquista, em poucas palavras (cabe na coluna da direita) */
+static void conq_recompensa(const Conquista *c, char *s, int n)
+{
+    switch (c->rec) {
+    case RC_CLIQUE:   snprintf(s, n, TR("Clique +%d%%", "Clic +%d%%"), c->val); break;
+    case RC_PEPITA:   snprintf(s, n, TR("Pepita +%d%% mais rápida", "Pepita +%d%% más rápida"), c->val); break;
+    case RC_PEPITA_T: snprintf(s, n, TR("Pepita fica +%ds", "Pepita dura +%ds"), c->val); break;
+    case RC_CRITICO:  snprintf(s, n, TR("Crítico +%d%%", "Crítico +%d%%"), c->val); break;
+    case RC_BARATO:   snprintf(s, n, TR("Máquinas -%d%%", "Máquinas -%d%%"), c->val); break;
+    case RC_OFFLINE:  snprintf(s, n, TR("Offline +%d%%", "Offline +%d%%"), c->val); break;
+    case RC_CALOR:    snprintf(s, n, TR("Calor +%d%%", "Calor +%d%%"), c->val); break;
+    case RC_FRENESI:  snprintf(s, n, TR("Frenesi +%ds", "Frenesí +%ds"), c->val); break;
+    default: s[0] = 0;
+    }
+}
+
+/* aba Ascensao: reinicia os tres mundos e da estrelas (+50% em tudo, para sempre). Meta final: Coroa Eterna */
+static void ascensao(const App *a)
+{
+    const Jogo *j = &a->j;
+    char s[128], n[32], m[32];
+    uint32_t g = jogo_estrelas_ganhas(j);
+    int coroa = j->estrelas >= ESTRELAS_FINAL;
+    spr(S_BRILHO, 806, 66, 220, 220, coroa ? 0x90FFE060 : 0x60FFC040);
+    moeda(NMACICA, a->t, 846, 96, 140, 1);
+    sombra(916, 250, 32, OURO_TXT, 1, TR("ASCENSÃO", "ASCENSIÓN"));
+    snprintf(s, sizeof s, TR("Estrelas: %u   |   Ascensões: %u", "Estrellas: %u   |   Ascensiones: %u"), (unsigned)j->estrelas, (unsigned)j->ascensoes);
+    txt(916, 296, 20, 0xFFFFFFFF, 1, s);
+    snprintf(s, sizeof s, TR("Bônus permanente: +%u%% em ouro, cristal e lava", "Bono permanente: +%u%% en oro, cristal y lava"), (unsigned)j->estrelas * 50);
+    txt(916, 324, 19, OURO_TXT, 1, s);
+    /* meta final */
+    if (coroa) txt(916, 360, 21, 0xFF70E070, 1, TR("COROA ETERNA CONQUISTADA!", "¡CORONA ETERNA CONQUISTADA!"));
+    else {
+        snprintf(s, sizeof s, TR("Coroa Eterna: %u de %d estrelas", "Corona Eterna: %u de %d estrellas"), (unsigned)j->estrelas, ESTRELAS_FINAL);
+        txt(916, 360, 19, CINZA, 1, s);
+    }
+    caixa(716, 388, 400, 14, 7, 0xFF322442);
+    {
+        float f = (float)j->estrelas / ESTRELAS_FINAL;
+        if (f > 1) f = 1;
+        if (f > 0.02f) caixa(716, 388, 400 * f, 14, 7, coroa ? 0xFF70E070 : 0xFFF5B82E);
+    }
+    txt(916, 418, 17, CINZA, 1, TR("Reinicia ouro, cristal e lava (máquinas e poderes).", "Reinicia oro, cristal y lava (máquinas y poderes)."));
+    txt(916, 440, 17, CINZA, 1, TR("Mantém conquistas, Cofre, melhorias offline e ranking.", "Conserva logros, Cofre, mejoras offline y ranking."));
+    txt(916, 462, 17, CINZA, 1, TR("Depois, o Cofre e o Cristal já abrem desde o começo.", "Después, el Cofre y el Cristal abren desde el inicio."));
+    if (g) {
+        snprintf(s, sizeof s, TR("Ascendendo agora você ganha: %u estrelas", "Si asciendes ahora ganas: %u estrellas"), (unsigned)g);
+        txt(916, 494, 21, 0xFF70E070, 1, s);
+    } else {
+        formatar(jogo_magma_run(j), n, sizeof n);
+        formatar(ASC_MIN, m, sizeof m);
+        snprintf(s, sizeof s, TR("Junte %s de lava nesta jornada  (%s)", "Reúne %s de lava en esta jornada  (%s)"), m, n);
+        txt(916, 494, 19, 0xFFE0605A, 1, s);
+    }
+    caixa(716, 524, 400, 56, 12, g ? 0xFF5A3C70 : 0xFF322442);
+    if (a->segurar_x > 0) caixa(716, 524, 400 * a->segurar_x / ASC_SEGURAR, 56, 12, 0xFFD98A20);
+    if (g) txt(916, 540, 21, 0xFFFFFFFF, 1, TR("Segure X para ascender", "Mantén X para ascender"));
+    else txt(916, 540, 21, 0xFF9A90A8, 1, TR("Ainda não dá para ascender", "Aún no puedes ascender"));
+}
+
 static void painel(const App *a)
 {
     const Jogo *j = &a->j;
-    static const char *const abas_pt[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio", "Offline", "Cofre" };
-    static const char *const abas_es[NABAS] = { "Minería", "Poderes", "Logros", "Prestigio", "Offline", "Cofre" };
+    static const char *const abas_pt[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio", "Offline", "Cofre", "Ascensão" };
+    static const char *const abas_es[NABAS] = { "Minería", "Poderes", "Logros", "Prestigio", "Offline", "Cofre", "Ascensión" };
     const char *abas[NABAS];
     for (int i = 0; i < NABAS; i++) abas[i] = g_idioma ? abas_es[i] : abas_pt[i];
     if (j->mundo == 1) abas[ABA_GARIMPO] = TR("Cristais", "Cristales");
@@ -1026,14 +1127,16 @@ static void painel(const App *a)
     char s[128], n[32];
     caixa(600, 24, 632, 636, 16, 0xD0160F20);
     for (int i = 0; i < NABAS; i++) {
-        caixa(610 + i * 102, 36, 98, 40, 10, i == a->aba ? (j->mundo && i == ABA_GARIMPO ? (j->mundo == 2 ? 0xFFFF7A3C : 0xFF60E0FF) : 0xFFF5B82E) : 0xFF322442);
-        txt(659 + i * 102, 47, txt_larg(16, abas[i]) > 92 ? 14 : 16, i == a->aba ? 0xFF2A1800 : 0xFFD8D0E4, 1, abas[i]);
+        caixa(606 + i * 89, 36, 85, 40, 10, i == a->aba ? (j->mundo && i == ABA_GARIMPO ? (j->mundo == 2 ? 0xFFFF7A3C : 0xFF60E0FF) : 0xFFF5B82E) : 0xFF322442);
+        txt(648 + i * 89, 49, txt_larg(15, abas[i]) <= 79 ? 15 : txt_larg(13, abas[i]) <= 79 ? 13 : 11, i == a->aba ? 0xFF2A1800 : 0xFFD8D0E4, 1, abas[i]);
     }
     mundo_atual = j->mundo;
     int n_lin = linhas(a->aba), r = a->rolagem[a->aba], sel = a->sel[a->aba];
     if (sel >= n_lin) sel = r = 0;
     if (a->aba == ABA_COFRE) {
         cofre(a);
+    } else if (a->aba == ABA_ASCENSAO) {
+        ascensao(a);
     } else if (a->aba == ABA_OFFLINE) {
         offline(a, sel);
     } else if (a->aba != ABA_PRESTIGIO) {
@@ -1041,7 +1144,7 @@ static void painel(const App *a)
             int i = r + k;
             float y = 88 + k * 76.0f;
             if (a->aba == ABA_GARIMPO && j->mundo == 2) {
-                int oculto = i > 0 && !j->gerl[i - 1] && !j->gerl[i] && j->magma_total < GERL[i].custo * 0.5;
+                int oculto = i > 0 && !j->gerl[i - 1] && !j->gerl[i] && jogo_magma_run(j) < GERL[i].custo * 0.5;
                 formatar(GERL[i].producao, n, sizeof n);
                 if (GERL[i].producao < 1) snprintf(n, sizeof n, "0,2");
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERL[i]));
@@ -1051,7 +1154,7 @@ static void painel(const App *a)
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 2, i);
             } else if (a->aba == ABA_GARIMPO && j->mundo) {
-                int oculto = i > 0 && !j->gerc[i - 1] && !j->gerc[i] && j->cristal_total < GERC[i].custo * 0.5;
+                int oculto = i > 0 && !j->gerc[i - 1] && !j->gerc[i] && jogo_cristal_run(j) < GERC[i].custo * 0.5;
                 formatar(GERC[i].producao, n, sizeof n);
                 if (GERC[i].producao < 1) snprintf(n, sizeof n, "0,2");
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERC[i]));
@@ -1084,8 +1187,19 @@ static void painel(const App *a)
                 if (j->pod[i]) txt(1204, y + 22, 20, 0xFF70E070, 2, TR("ATIVO", "ACTIVO"));
                 else preco(y + 9, POD[i].custo, j->ouro >= POD[i].custo, 0);
             } else {
+                desc_max = CONQ[i].rec ? 330 : 0;
                 linha(a, y, i == sel, 20, NOME(CONQ[i]), DESC(CONQ[i]), !j->conq[i]);
-                txt(1204, y + 22, 20, j->conq[i] ? 0xFF70E070 : 0xFF706880, 2, j->conq[i] ? "+1%" : "---");
+                desc_max = 0;
+                {
+                    char rc[40];
+                    uint32_t cor = j->conq[i] ? 0xFF70E070 : 0xFF706880;
+                    snprintf(rc, sizeof rc, "+%d%%", CONQ[i].pts);
+                    txt(1204, y + (CONQ[i].rec ? 10 : 22), 20, cor, 2, rc);
+                    if (CONQ[i].rec) {
+                        conq_recompensa(&CONQ[i], rc, sizeof rc);
+                        txt(1204, y + 40, txt_larg(15, rc) > 150 ? 13 : 15, j->conq[i] ? 0xFFFFD23C : 0xFF8A7F40, 2, rc);
+                    }
+                }
             }
         }
         if (n_lin > VISIVEIS) {           /* barra de rolagem */
@@ -1093,18 +1207,17 @@ static void painel(const App *a)
             ret(1222, 88 + 524.0f * r / n_lin, 4, 524.0f * VISIVEIS / n_lin, 0xFFF5B82E);
         }
         if (a->aba == ABA_CONQUISTAS) {
-            int q = 0;
-            for (int i = 0; i < NCONQ; i++) q += j->conq[i];
-            snprintf(s, sizeof s, TR("%d de %d conquistas: +%d%% em todo o ouro", "%d de %d logros: +%d%% en todo el oro"), q, NCONQ, q);
+            snprintf(s, sizeof s, TR("%d de %d  |  +%d%% em tudo  |  %s", "%d de %d  |  +%d%% en todo  |  %s"),
+                     jogo_conq_qtd(j), NCONQ, jogo_conq_pts(j), jogo_titulo(j));
         } else if (a->aba == ABA_GARIMPO && j->mundo == 2) {
-            snprintf(s, sizeof s, TR("Bônus no cristal: x%.2f  (+2%% por máquina de lava)", "Bono al cristal: x%.2f  (+2%% por máquina de lava)"), jogo_bonus_lava(j));
+            snprintf(s, sizeof s, TR("Calor: x%.2f na lava  |  Bônus no cristal: x%.2f", "Calor: x%.2f en la lava  |  Bono al cristal: x%.2f"), jogo_bonus_calor(j), jogo_bonus_lava(j));
         } else if (a->aba == ABA_GARIMPO && j->mundo) {
-            snprintf(s, sizeof s, TR("Bônus no ouro: x%.2f  (+2%% por máquina de cristal)", "Bono al oro: x%.2f  (+2%% por máquina de cristal)"), jogo_bonus_cristal(j));
-            if (!jogo_lava_aberto(j)) {
+            snprintf(s, sizeof s, TR("Cadeia: +0,5%% por máquina do nível abaixo  |  Ouro x%.2f", "Cadena: +0,5%% por máquina del nivel inferior  |  Oro x%.2f"), jogo_bonus_cristal(j));
+            if (!jogo_lava_aberto(j) && fmodf(a->t, 8.0f) < 4.0f) {   /* alterna com a explicacao da cadeia */
                 char m[32];
-                formatar(j->cristal_total, n, sizeof n);
+                formatar(jogo_cristal_run(j), n, sizeof n);
                 formatar(LAVA_ABRE, m, sizeof m);
-                snprintf(s, sizeof s, TR("Vulcão: %d%%  (%s de %s de cristal)", "Volcán: %d%%  (%s de %s de cristal)"), (int)(100 * j->cristal_total / LAVA_ABRE), n, m);
+                snprintf(s, sizeof s, TR("Vulcão: %d%%  (%s de %s de cristal)", "Volcán: %d%%  (%s de %s de cristal)"), (int)(100 * jogo_cristal_run(j) / LAVA_ABRE), n, m);
             }
         } else if (a->aba == ABA_GARIMPO)
             snprintf(s, sizeof s, "%s", TR("Com 25, 50, 100 e 200 unidades a produção dobra", "Con 25, 50, 100 y 200 unidades la producción se duplica"));
@@ -1192,7 +1305,7 @@ static void tela_mapa(const App *a)
         } else if (!jogo_cristal_aberto(j)) {
             snprintf(l2, sizeof l2, "%s", TR("Libere o Mundo 2 primeiro", "Desbloquea primero el Mundo 2"));
         } else {
-            formatar(j->cristal_total, n1, sizeof n1);
+            formatar(jogo_cristal_run(j), n1, sizeof n1);
             formatar(LAVA_ABRE, n2, sizeof n2);
             snprintf(l2, sizeof l2, TR("Junte %s de cristal no total para liberar  (%s)", "Reúne %s de cristal en total para desbloquear  (%s)"), n2, n1);
         }
@@ -1249,7 +1362,7 @@ static void tela_pausa(const App *a)
         TR("Mapa dos mundos", "Mapa de mundos"),
         TR("Ranking", "Ranking"),
         TR("Idioma: Português", "Idioma: Español"),
-        TR("Salvar e sair", "Guardar y salir") };
+        TR("Salvar e ir ao lobby", "Guardar e ir al lobby") };
     for (int i = 0; i < NL; i++) {
         int sel = i == a->pausa_sel;
         float y = PZ_Y(TOPO[i] - (sel ? 4 : 2));

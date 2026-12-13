@@ -72,26 +72,108 @@ const Poder POD[NPOD] = {
 };
 
 const Conquista CONQ[NCONQ] = {
-    { "Primeiro Brilho",   "Clique 1 vez", "Primer Brillo", "Haz clic 1 vez" },
-    { "Dedo Quente",       "Clique 100 vezes", "Dedo Caliente", "Haz clic 100 veces" },
-    { "Dedo de Aço",       "Clique 1.000 vezes", "Dedo de Acero", "Haz clic 1.000 veces" },
-    { "Bolso Cheio",       "Junte 1.000 de ouro", "Bolsillo Lleno", "Junta 1.000 de oro" },
-    { "Milionário",        "Junte 1 milhão de ouro", "Millonario", "Junta 1 millón de oro" },
-    { "Bilionário",        "Junte 1 bilhão de ouro", "Multimillonario", "Junta mil millones de oro" },
-    { "Patrão",            "Tenha 10 garimpeiros", "Patrón", "Ten 10 mineros" },
-    { "Império",           "Tenha 50 máquinas", "Imperio", "Ten 50 máquinas" },
-    { "Magnata",           "Tenha 150 máquinas", "Magnate", "Ten 150 máquinas" },
-    { "Sortudo",           "Acerte 50 críticos", "Afortunado", "Logra 50 críticos" },
-    { "Caçador",           "Pegue 1 pepita", "Cazador", "Atrapa 1 pepita" },
-    { "Colecionador",      "Pegue 25 pepitas", "Coleccionista", "Atrapa 25 pepitas" },
-    { "Poderoso",          "Compre 6 poderes", "Poderoso", "Compra 6 poderes" },
-    { "Completo",          "Compre todos os poderes", "Completo", "Compra todos los poderes" },
-    { "Lingote",           "Faça 1 prestígio", "Lingote", "Haz 1 prestigio" },
+    /* ---- ouro (as 15 originais, agora com pontos e recompensas) ---- */
+    { "Primeiro Brilho",   "Clique 1 vez",                    "Primer Brillo",       "Haz clic 1 vez",                  1, RC_NADA, 0 },
+    { "Dedo Quente",       "Clique 100 vezes",                "Dedo Caliente",       "Haz clic 100 veces",              1, RC_NADA, 0 },
+    { "Dedo de Aço",       "Clique 1.000 vezes",              "Dedo de Acero",       "Haz clic 1.000 veces",            2, RC_CLIQUE, 2 },
+    { "Bolso Cheio",       "Junte 1.000 de ouro",             "Bolsillo Lleno",      "Junta 1.000 de oro",              1, RC_NADA, 0 },
+    { "Milionário",        "Junte 1 milhão de ouro",          "Millonario",          "Junta 1 millón de oro",           2, RC_NADA, 0 },
+    { "Bilionário",        "Junte 1 bilhão de ouro",          "Multimillonario",     "Junta mil millones de oro",       3, RC_BARATO, 1 },
+    { "Patrão",            "Tenha 10 garimpeiros",            "Patrón",              "Ten 10 mineros",                  1, RC_NADA, 0 },
+    { "Império",           "Tenha 50 máquinas",               "Imperio",             "Ten 50 máquinas",                 2, RC_NADA, 0 },
+    { "Magnata",           "Tenha 150 máquinas",              "Magnate",             "Ten 150 máquinas",                3, RC_PEPITA, 5 },
+    { "Sortudo",           "Acerte 50 críticos",              "Afortunado",          "Logra 50 críticos",               2, RC_CRITICO, 1 },
+    { "Caçador",           "Pegue 1 pepita",                  "Cazador",             "Atrapa 1 pepita",                 1, RC_NADA, 0 },
+    { "Colecionador",      "Pegue 25 pepitas",                "Coleccionista",       "Atrapa 25 pepitas",               2, RC_PEPITA_T, 1 },
+    { "Poderoso",          "Compre 6 poderes",                "Poderoso",            "Compra 6 poderes",                2, RC_NADA, 0 },
+    { "Completo",          "Compre todos os poderes",         "Completo",            "Compra todos los poderes",        4, RC_CLIQUE, 5 },
+    { "Lingote",           "Faça 1 prestígio",                "Lingote",             "Haz 1 prestigio",                 3, RC_PEPITA, 5 },
+    /* ---- cliques e sorte ---- */
+    { "Mão de Ferro",      "Clique 10.000 vezes",             "Mano de Hierro",      "Haz clic 10.000 veces",           2, RC_CLIQUE, 3 },
+    { "Mão Lendária",      "Clique 100.000 vezes",            "Mano Legendaria",     "Haz clic 100.000 veces",          4, RC_CLIQUE, 8 },
+    { "Olho de Águia",     "Acerte 500 críticos",             "Ojo de Águila",       "Logra 500 críticos",              3, RC_CRITICO, 2 },
+    /* ---- ouro, prestígio e Cofre ---- */
+    { "Trilionário",       "Junte 1 trilhão de ouro",         "Billonario",          "Junta 1 billón de oro",           3, RC_NADA, 0 },
+    { "Quatrilionário",    "Junte 1 quatrilhão de ouro",      "Cuatrillonario",      "Junta 1 mil billones de oro",     5, RC_BARATO, 3 },
+    { "Veterano",          "Faça 5 prestígios",               "Veterano",            "Haz 5 prestigios",                2, RC_NADA, 0 },
+    { "Mestre do Ouro",    "Faça 25 prestígios",              "Maestro del Oro",     "Haz 25 prestigios",               4, RC_BARATO, 2 },
+    { "Banqueiro",         "Compre 1 barra maciça",           "Banquero",            "Compra 1 lingote macizo",         3, RC_NADA, 0 },
+    { "Cofre Real",        "Compre 5 barras maciças",         "Cofre Real",          "Compra 5 lingotes macizos",       4, RC_PEPITA, 10 },
+    { "Cofre Completo",    "Compre todas as barras maciças",  "Cofre Completo",      "Compra todos los lingotes macizos", 8, RC_CLIQUE, 10 },
+    { "Industrial",        "Tenha 300 máquinas de ouro",      "Industrial",          "Ten 300 máquinas de oro",         3, RC_BARATO, 2 },
+    /* ---- Mundo de Cristal ---- */
+    { "Cristalizado",      "Junte 1.000 de cristal",          "Cristalizado",        "Junta 1.000 de cristal",          2, RC_NADA, 0 },
+    { "Rei dos Cristais",  "Junte 1 bilhão de cristal",       "Rey de los Cristales","Junta mil millones de cristal",   5, RC_CLIQUE, 5 },
+    { "Cadeia Perfeita",   "Tenha os 8 tipos de máquina de cristal", "Cadena Perfecta", "Ten los 8 tipos de máquina de cristal", 3, RC_PEPITA_T, 2 },
+    { "Fábrica de Cristal","Tenha 150 máquinas de cristal",   "Fábrica de Cristal",  "Ten 150 máquinas de cristal",     3, RC_NADA, 0 },
+    { "Poder Prismático",  "Compre todos os poderes de cristal", "Poder Prismático", "Compra todos los poderes de cristal", 3, RC_CRITICO, 2 },
+    /* ---- Mundo de Lava e erupções ---- */
+    { "Primeira Faísca",   "Junte 1.000 de lava",             "Primera Chispa",      "Junta 1.000 de lava",             2, RC_NADA, 0 },
+    { "Senhor do Vulcão",  "Junte 1 bilhão de lava",          "Señor del Volcán",    "Junta mil millones de lava",      5, RC_CALOR, 15 },
+    { "Caldeirão",         "Tenha 150 máquinas de lava",      "Caldero",             "Ten 150 máquinas de lava",        3, RC_BARATO, 2 },
+    { "Poder Ardente",     "Compre todos os poderes de lava", "Poder Ardiente",      "Compra todos los poderes de lava", 3, RC_FRENESI, 5 },
+    { "Primeira Erupção",  "Faça o vulcão entrar em erupção", "Primera Erupción",    "Haz que el volcán entre en erupción", 2, RC_NADA, 0 },
+    { "Vulcânico",         "Provoque 25 erupções",            "Volcánico",           "Provoca 25 erupciones",           3, RC_CALOR, 10 },
+    { "Apocalipse",        "Provoque 100 erupções",           "Apocalipsis",         "Provoca 100 erupciones",          5, RC_PEPITA, 10 },
+    /* ---- pepitas e frenesi ---- */
+    { "Caçador Veterano",  "Pegue 100 pepitas",               "Cazador Veterano",    "Atrapa 100 pepitas",              3, RC_PEPITA, 10 },
+    { "Pirotécnico",       "Ative o frenesi 25 vezes",        "Pirotécnico",         "Activa el frenesí 25 veces",      4, RC_FRENESI, 5 },
+    /* ---- offline e ranking ---- */
+    { "Bem-vindo de Volta","Ganhe ouro com o console desligado", "Bienvenido de Vuelta", "Gana oro con la consola apagada", 2, RC_NADA, 0 },
+    { "Dorminhoco",        "Deixe o offline no nível máximo", "Dormilón",            "Deja el offline al nivel máximo", 4, RC_OFFLINE, 10 },
+    { "Competidor",        "Abra o ranking mundial",          "Competidor",          "Abre el ranking mundial",         2, RC_NADA, 0 },
+    /* ---- ascensão e tempo ---- */
+    { "Estrela Nascente",  "Ganhe 1 estrela na Ascensão",     "Estrella Naciente",   "Gana 1 estrella en la Ascensión", 5, RC_NADA, 0 },
+    { "Constelação",       "Junte 10 estrelas",               "Constelación",        "Junta 10 estrellas",              8, RC_BARATO, 5 },
+    { "Coroa Eterna",      "Junte 25 estrelas",               "Corona Eterna",       "Junta 25 estrellas",             15, RC_CLIQUE, 20 },
+    { "Maratonista",       "Jogue por 10 horas",              "Maratonista",         "Juega 10 horas",                  3, RC_PEPITA_T, 2 },
+    { "Viciado em Ouro",   "Jogue por 100 horas",             "Adicto al Oro",       "Juega 100 horas",                 5, RC_OFFLINE, 5 },
 };
+
+/* pontos e recompensas das conquistas ganhas */
+int jogo_conq_pts(const Jogo *j)
+{
+    int n = 0;
+    for (int i = 0; i < NCONQ; i++) if (j->conq[i]) n += CONQ[i].pts;
+    return n;
+}
+
+int jogo_conq_rec(const Jogo *j, int rec)
+{
+    int n = 0;
+    for (int i = 0; i < NCONQ; i++) if (j->conq[i] && CONQ[i].rec == rec) n += CONQ[i].val;
+    return n;
+}
+
+int jogo_conq_qtd(const Jogo *j)
+{
+    int n = 0;
+    for (int i = 0; i < NCONQ; i++) n += j->conq[i] != 0;
+    return n;
+}
+
+static double rec_v(const Jogo *j, int rec, int teto)
+{
+    int v = jogo_conq_rec(j, rec);
+    return v > teto ? teto : v;
+}
+
+const char *jogo_titulo(const Jogo *j)
+{
+    static const int lim[7] = { 0, 5, 12, 20, 30, 40, NCONQ };
+    static const char *const pt[7] = { "Aprendiz", "Garimpeiro", "Prospector", "Mestre Minerador", "Barão do Ouro", "Lenda Viva", "Imortal Dourado" };
+    static const char *const es[7] = { "Aprendiz", "Minero", "Prospector", "Maestro Minero", "Barón del Oro", "Leyenda Viva", "Inmortal Dorado" };
+    int n = jogo_conq_qtd(j), k = 0;
+    for (int i = 0; i < 7; i++) if (n >= lim[i]) k = i;
+    return g_idioma ? es[k] : pt[k];
+}
 
 static int bonus_ativo(const Jogo *j, int p) { return j->bonus_t > 0 && j->premio == p; }
 
-static double desconto(const Jogo *j) { return bonus_ativo(j, PR_PROMO) ? 0.5 : 1.0; }
+/* conquistas de desconto: ate -25% no preco das maquinas (todos os mundos) */
+static double barato(const Jogo *j) { return 1.0 - 0.01 * rec_v(j, RC_BARATO, 25); }
+
+static double desconto(const Jogo *j) { return (bonus_ativo(j, PR_PROMO) ? 0.5 : 1.0) * barato(j); }
 
 static float sorteio(Jogo *j)       /* 0..1 */
 {
@@ -104,6 +186,7 @@ static float sorteio(Jogo *j)       /* 0..1 */
 static float espera_pepita(Jogo *j)
 {
     float t = 45.0f + 60.0f * sorteio(j);
+    t *= 1.0f - 0.01f * (float)rec_v(j, RC_PEPITA, 50);
     return j->pod[P_IMA] ? t * 0.5f : t;
 }
 
@@ -119,9 +202,9 @@ static double extra_clique(const Jogo *j, int m);
 static double bonus_geral(const Jogo *j)
 {
     int n = 0;
-    for (int i = 0; i < NCONQ; i++) n += j->conq[i];
+    n = jogo_conq_pts(j);
     return (1.0 + 0.01 * n) * (1.0 + 0.05 * j->barras) * (j->frenesi > 0 ? 7.0 : 1.0) * (double)(1u << j->macicas)
-         * jogo_bonus_cristal(j);
+         * jogo_bonus_cristal(j) * jogo_bonus_estrelas(j);
 }
 
 /* cada maquina de cristal da +2% em todo o ouro */
@@ -138,6 +221,32 @@ static double marco(int n)
     return (n >= 200 ? 16 : n >= 100 ? 8 : n >= 50 ? 4 : n >= 25 ? 2 : 1);
 }
 
+/* identidade de cada mundo:
+   OURO    constante: custo x1,15, dobra em 25/50/100/200 (o ritmo base do jogo)
+   CRISTAL cadeia:    custo x1,14 e cada maquina da +0,5% a cada maquina do nivel de baixo
+   LAVA    explosiva: custo x1,20, dobra mais cedo (10/25/50/100) e rende ate +50% com a barra de calor cheia */
+static double marco_lava(int n)
+{
+    return (n >= 100 ? 16 : n >= 50 ? 8 : n >= 25 ? 4 : n >= 10 ? 2 : 1);
+}
+
+static double cresc(int mundo)
+{
+    return mundo == 2 ? 1.20 : mundo == 1 ? 1.14 : 1.15;
+}
+
+/* cada maquina de cristal rende +0,5% por maquina do nivel de baixo */
+static double sinergia_cristal(const Jogo *j, int i)
+{
+    return i > 0 ? 1.0 + 0.005 * j->gerc[i - 1] : 1.0;
+}
+
+/* calor da lava (0..1) vira ate +50% de producao: quem clica rende mais */
+double jogo_bonus_calor(const Jogo *j)
+{
+    return 1.0 + 0.5 * (j->calor < 0 ? 0 : j->calor > 1 ? 1 : j->calor);
+}
+
 double jogo_por_segundo(const Jogo *j)
 {
     double p = 0;
@@ -151,15 +260,15 @@ double jogo_por_segundo(const Jogo *j)
 double jogo_cristal_por_segundo(const Jogo *j)
 {
     int q = 0;
-    for (int i = 0; i < NCONQ; i++) q += j->conq[i];
+    q = jogo_conq_pts(j);
     double p = 0;
-    for (int i = 0; i < NGER; i++) p += GERC[i].producao * j->gerc[i] * marco(j->gerc[i]);
+    for (int i = 0; i < NGER; i++) p += GERC[i].producao * j->gerc[i] * marco(j->gerc[i]) * sinergia_cristal(j, i);
     if (j->podc[1]) p *= 1.5;
     if (j->podc[3]) p *= 2;
     if (j->podc[4]) p *= 1.0 + 0.02 * j->barras;
     if (j->podc[5]) p *= 3;
     return p * (1.0 + 0.01 * q) * (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_lava(j)
-             * (bonus_ativo(j, PR_RESSONANCIA) ? 15.0 : 1.0);
+             * (bonus_ativo(j, PR_RESSONANCIA) ? 15.0 : 1.0) * jogo_bonus_estrelas(j);
 }
 
 /* cada maquina de lava da +2% em todo o cristal */
@@ -172,31 +281,31 @@ double jogo_bonus_lava(const Jogo *j)
 
 int jogo_lava_aberto(const Jogo *j)
 {
-    return jogo_cristal_aberto(j) && j->cristal_total >= LAVA_ABRE;
+    return jogo_cristal_aberto(j) && jogo_cristal_run(j) >= LAVA_ABRE;
 }
 
 double jogo_lava_por_segundo(const Jogo *j)
 {
     int q = 0, nc = 0;
-    for (int i = 0; i < NCONQ; i++) q += j->conq[i];
+    q = jogo_conq_pts(j);
     for (int i = 0; i < NGER; i++) nc += j->gerc[i];
     double p = 0;
-    for (int i = 0; i < NGER; i++) p += GERL[i].producao * j->gerl[i] * marco(j->gerl[i]);
+    for (int i = 0; i < NGER; i++) p += GERL[i].producao * j->gerl[i] * marco_lava(j->gerl[i]);
     if (j->podl[1]) p *= 1.5;
     if (j->podl[4]) p *= 1.0 + 0.01 * nc;
     if (j->podl[5]) p *= 3;
-    return p * (1.0 + 0.01 * q) * (j->frenesi > 0 ? 7.0 : 1.0);
+    return p * (1.0 + 0.01 * q) * (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_calor(j) * jogo_bonus_estrelas(j);
 }
 
 double jogo_lava_por_clique(const Jogo *j)
 {
     int q = 0;
-    for (int i = 0; i < NCONQ; i++) q += j->conq[i];
-    double v = (1.0 + extra_clique(j, 2)) * (1.0 + 0.01 * q) * (j->frenesi > 0 ? 7.0 : 1.0);
+    q = jogo_conq_pts(j);
+    double v = (1.0 + extra_clique(j, 2)) * (1.0 + 0.01 * q) * (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_estrelas(j);
     if (j->podl[0]) v *= 2;
     v *= 1.0 + 0.5 * j->clq[6];
     v += 0.02 * jogo_lava_por_segundo(j);
-    return v * jogo_mult_combo(j);
+    return v * jogo_mult_combo(j) * (1.0 + 0.01 * rec_v(j, RC_CLIQUE, 200));
 }
 
 int jogo_cristal_aberto(const Jogo *j)
@@ -212,13 +321,13 @@ float jogo_mult_combo(const Jogo *j)
 double jogo_cristal_por_clique(const Jogo *j)
 {
     int q = 0;
-    for (int i = 0; i < NCONQ; i++) q += j->conq[i];
-    double v = (1.0 + extra_clique(j, 1)) * (1.0 + 0.01 * q) * (j->frenesi > 0 ? 7.0 : 1.0);
+    q = jogo_conq_pts(j);
+    double v = (1.0 + extra_clique(j, 1)) * (1.0 + 0.01 * q) * (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_estrelas(j);
     if (j->podc[0]) v *= 2;
     if (j->podc[2]) v *= 3;
     v *= 1.0 + 0.5 * j->clq[3];
     v += 0.02 * jogo_cristal_por_segundo(j);
-    return v * jogo_mult_combo(j);
+    return v * jogo_mult_combo(j) * (1.0 + 0.01 * rec_v(j, RC_CLIQUE, 200));
 }
 
 double jogo_por_clique(const Jogo *j)
@@ -230,7 +339,7 @@ double jogo_por_clique(const Jogo *j)
     v *= bonus_geral(j) * (1.0 + 0.5 * j->clq[0]);
     if (j->pod[P_MIDAS]) v += 0.02 * jogo_por_segundo(j);
     v += 0.005 * j->extra[0] * jogo_por_segundo(j);
-    return v * jogo_mult_combo(j);
+    return v * jogo_mult_combo(j) * (1.0 + 0.01 * rec_v(j, RC_CLIQUE, 200));
 }
 
 static void ganhar(Jogo *j, double v)
@@ -242,15 +351,38 @@ static void ganhar(Jogo *j, double v)
 
 static void conferir(Jogo *j)
 {
-    int maquinas = 0, poderes = 0;
-    for (int i = 0; i < NGER; i++) maquinas += j->ger[i];
+    int maquinas = 0, poderes = 0, mc = 0, ml = 0, pc = 0, pl = 0, tipos_c = 1;
+    for (int i = 0; i < NGER; i++) {
+        maquinas += j->ger[i]; mc += j->gerc[i]; ml += j->gerl[i];
+        if (!j->gerc[i]) tipos_c = 0;
+    }
     for (int i = 0; i < NPOD; i++) poderes += j->pod[i];
+    for (int i = 0; i < NPODC; i++) pc += j->podc[i];
+    for (int i = 0; i < NPODL; i++) pl += j->podl[i];
+    const int afk_max = j->afk_tempo >= NAFK - 1 && j->afk_efic >= NAFK - 1;
     const int ok[NCONQ] = {
+        /* ouro (originais) */
         j->cliques >= 1, j->cliques >= 100, j->cliques >= 1000,
         j->total_geral >= 1e3, j->total_geral >= 1e6, j->total_geral >= 1e9,
         j->ger[1] >= 10, maquinas >= 50, maquinas >= 150,
         j->criticos >= 50, j->pepitas >= 1, j->pepitas >= 25,
         poderes >= 6, poderes >= NPOD, j->prestigios >= 1,
+        /* cliques e sorte */
+        j->cliques >= 1e4, j->cliques >= 1e5, j->criticos >= 500,
+        /* ouro, prestigio e Cofre */
+        j->total_geral >= 1e12, j->total_geral >= 1e15, j->prestigios >= 5, j->prestigios >= 25,
+        j->macicas >= 1, j->macicas >= 5, j->macicas >= NMACICA, maquinas >= 300,
+        /* cristal */
+        j->cristal_total >= 1e3, j->cristal_total >= 1e9, tipos_c, mc >= 150, pc >= NPODC,
+        /* lava e erupcoes */
+        j->magma_total >= 1e3, j->magma_total >= 1e9, ml >= 150, pl >= NPODL,
+        j->erupcoes >= 1, j->erupcoes >= 25, j->erupcoes >= 100,
+        /* pepitas e frenesi */
+        j->pepitas >= 100, j->frenesis >= 25,
+        /* offline e ranking */
+        j->offline_vezes >= 1, afk_max, j->rank_vezes >= 1,
+        /* ascensao e tempo */
+        j->estrelas >= 1, j->estrelas >= 10, j->estrelas >= ESTRELAS_FINAL, j->segundos >= 36000.0, j->segundos >= 360000.0,
     };
     for (int i = 0; i < NCONQ; i++)
         if (ok[i] && !j->conq[i]) {
@@ -264,7 +396,7 @@ void jogo_clicar(Jogo *j)
 {
     double v = j->mundo == 2 ? jogo_lava_por_clique(j) : j->mundo ? jogo_cristal_por_clique(j) : jogo_por_clique(j);
     if (j->mundo == 2 && bonus_ativo(j, PR_FURIA)) v *= 25;
-    if ((j->mundo == 1 && bonus_ativo(j, PR_CRITICO)) || sorteio(j) < (j->pod[P_PEPITA] ? 0.15f : 0.05f) + 0.01f * j->clq[j->mundo * 3 + 1]) {
+    if ((j->mundo == 1 && bonus_ativo(j, PR_CRITICO)) || sorteio(j) < (j->pod[P_PEPITA] ? 0.15f : 0.05f) + 0.01f * j->clq[j->mundo * 3 + 1] + 0.01f * (float)rec_v(j, RC_CRITICO, 20)) {
         v *= (j->pod[P_SORTE] ? 15 : 7) + j->clq[j->mundo * 3 + 2];
         j->criticos++;
         j->eventos |= EV_CRITICO;
@@ -274,8 +406,9 @@ void jogo_clicar(Jogo *j)
     if (j->mundo == 1) v *= 1.0 + 0.10 * j->extra[3] * j->combo;     /* Combo Prismatico */
     if (j->mundo == 2) {
         j->magma += v; j->magma_total += v;
-        j->calor += (j->podl[2] ? 0.04f : 0.02f) * (bonus_ativo(j, PR_CALOR) ? 6 : 1) * (1.0f + 0.2f * j->extra[4]);
+        j->calor += (j->podl[2] ? 0.04f : 0.02f) * (bonus_ativo(j, PR_CALOR) ? 6 : 1) * (1.0f + 0.2f * j->extra[4]) * (1.0f + 0.01f * (float)rec_v(j, RC_CALOR, 100));
         if (j->calor >= 1) {          /* ERUPCAO: varios segundos de lava de uma vez */
+            j->erupcoes++;
             double e = (j->podl[3] ? 60 : 30) * jogo_lava_por_segundo(j) + 50 * v + 100;
             e *= 1.0 + 0.2 * j->extra[5];
             j->calor = 0;
@@ -318,7 +451,7 @@ void jogo_passo(Jogo *j, float dt)
         j->pepita_viva -= dt;
         if (j->pepita_viva <= 0) j->pepita_t = espera_pepita(j);
     } else if ((j->pepita_t -= dt) <= 0) {
-        j->pepita_viva = 9.0f;
+        j->pepita_viva = 9.0f + (float)rec_v(j, RC_PEPITA_T, 10);
         j->pepita_x = 80 + (int)(sorteio(j) * 380);
         j->pepita_y = 220 + (int)(sorteio(j) * 280);
         j->eventos |= EV_PEPITA_SURGIU;
@@ -382,12 +515,13 @@ int jogo_pegar_pepita(Jogo *j)
     double v = m == 2 ? 120 * jogo_lava_por_segundo(j) + 30 * jogo_lava_por_clique(j) + 50
              : m == 1 ? 120 * jogo_cristal_por_segundo(j) + 30 * jogo_cristal_por_clique(j) + 50
              : 120 * jogo_por_segundo(j) + 30 * jogo_por_clique(j) + 50;
-    if (j->premio == PR_FRENESI) j->frenesi = 20.0f;
+    if (j->premio == PR_FRENESI) { j->frenesi = 20.0f + (float)rec_v(j, RC_FRENESI, 30); j->frenesis++; }
     else if (j->premio == PR_OURO || j->premio == PR_TESOURO || j->premio == PR_ERUPCAO) {
         if (j->premio == PR_TESOURO) v *= 10;
         if (j->premio == PR_ERUPCAO) {
             v = 300 * jogo_lava_por_segundo(j) + 200 * jogo_lava_por_clique(j) + 500;
             j->eventos |= EV_ERUPCAO;
+            j->erupcoes++;
             j->ultima_erupcao = v;
         }
         if (m == 2)      { j->magma += v; j->magma_total += v; }
@@ -416,7 +550,7 @@ int jogo_comprar_gerador(Jogo *j, int i)
 
 double jogo_custo_gerc(const Jogo *j, int i)
 {
-    return ceil(GERC[i].custo * pow(1.15, j->gerc[i]));
+    return ceil(GERC[i].custo * pow(cresc(1), j->gerc[i]) * barato(j));
 }
 
 int jogo_comprar_gerc(Jogo *j, int i)
@@ -440,7 +574,7 @@ int jogo_comprar_podc(Jogo *j, int i)
 
 double jogo_custo_gerl(const Jogo *j, int i)
 {
-    return ceil(GERL[i].custo * pow(1.15, j->gerl[i]));
+    return ceil(GERL[i].custo * pow(cresc(2), j->gerl[i]) * barato(j));
 }
 
 int jogo_comprar_gerl(Jogo *j, int i)
@@ -498,6 +632,49 @@ int jogo_comprar_poder(Jogo *j, int i)
     return 1;
 }
 
+/* ---------- ascensao ---------- */
+double jogo_cristal_run(const Jogo *j) { double r = j->cristal_total - j->cristal_base; return r > 0 ? r : 0; }
+double jogo_magma_run(const Jogo *j)   { double r = j->magma_total - j->magma_base; return r > 0 ? r : 0; }
+
+double jogo_bonus_estrelas(const Jogo *j) { return 1.0 + 0.5 * (double)j->estrelas; }
+
+uint32_t jogo_estrelas_ganhas(const Jogo *j)
+{
+    double r = jogo_magma_run(j);
+    if (r < ASC_MIN) return 0;
+    double n = floor(sqrt(r / ASC_MIN));
+    return n > 1e6 ? 1000000u : (uint32_t)n;
+}
+
+/* reinicia os tres mundos. Fica: conquistas, Cofre (barras, macicas, prestigios), melhorias offline, estatisticas e ranking */
+int jogo_ascender(Jogo *j)
+{
+    uint32_t n = jogo_estrelas_ganhas(j);
+    if (!n) { j->eventos |= EV_NEGADO; return 0; }
+    j->estrelas += n;
+    j->ascensoes++;
+    j->cristal_base = j->cristal_total;
+    j->magma_base = j->magma_total;
+    j->ouro = j->total_run = 0;
+    j->cristal = j->magma = 0;
+    memset(j->ger, 0, sizeof j->ger);
+    memset(j->gerc, 0, sizeof j->gerc);
+    memset(j->gerl, 0, sizeof j->gerl);
+    memset(j->pod, 0, sizeof j->pod);
+    memset(j->podc, 0, sizeof j->podc);
+    memset(j->podl, 0, sizeof j->podl);
+    memset(j->clq, 0, sizeof j->clq);
+    memset(j->dourado, 0, sizeof j->dourado);
+    memset(j->tiers, 0, sizeof j->tiers);
+    memset(j->extra, 0, sizeof j->extra);
+    j->mundo = 0;
+    j->combo = j->frenesi = j->pepita_viva = j->bonus_t = j->calor = 0;
+    j->pepita_t = 30.0f;
+    j->ultima_erupcao = 0;
+    j->eventos |= EV_PRESTIGIO;
+    return 1;
+}
+
 uint32_t jogo_barras_ganhas(const Jogo *j)
 {
     double n = floor(sqrt(j->total_run / 1e8));
@@ -522,7 +699,7 @@ int jogo_prestigiar(Jogo *j)
 
 int jogo_cofre_aberto(const Jogo *j)
 {
-    return j->macicas > 0 || j->prestigios >= PRESTIGIOS_COFRE;
+    return j->macicas > 0 || j->prestigios >= PRESTIGIOS_COFRE || j->ascensoes > 0;
 }
 
 double jogo_custo_macica(const Jogo *j)
@@ -555,7 +732,7 @@ int jogo_lote(const Jogo *j, int mundo, int i, int n, double *custo)
     if ((mundo == 1 && !jogo_cristal_aberto(j)) || (mundo == 2 && !jogo_lava_aberto(j))) return 0;
     if (pos + ate > 999) ate = 999 - pos;
     while (q < ate) {
-        double c = ceil(g[i].custo * pow(1.15, pos + q) * (mundo ? 1.0 : desconto(j)));
+        double c = ceil(g[i].custo * pow(cresc(mundo), pos + q) * (mundo ? barato(j) : desconto(j)));
         if (total + c > saldo) break;
         total += c;
         q++;
@@ -597,7 +774,11 @@ static int nivel_afk(const Jogo *j, int i)
 }
 
 int jogo_afk_horas(const Jogo *j) { return AFK_HORAS[nivel_afk(j, 0)]; }
-int jogo_afk_pct(const Jogo *j) { return AFK_PCT[nivel_afk(j, 1)]; }
+int jogo_afk_pct(const Jogo *j)
+{
+    int p = AFK_PCT[nivel_afk(j, 1)] + (int)rec_v(j, RC_OFFLINE, 30);
+    return p > 90 ? 90 : p;
+}
 
 double jogo_afk_custo(const Jogo *j, int i)
 {
@@ -619,7 +800,7 @@ int jogo_comprar_afk(Jogo *j, int i)
 void jogo_afk_por_hora(const Jogo *j, double *ouro, double *cristal, double *magma)
 {
     Jogo c = *j;
-    c.frenesi = c.bonus_t = 0;                         /* efeito passageiro: nao vale fora */
+    c.frenesi = c.bonus_t = c.calor = 0;               /* efeito passageiro: nao vale fora */
     double k = 3600.0 * jogo_afk_pct(j) / 100.0;
     *ouro = jogo_por_segundo(&c) * k;
     *cristal = jogo_cristal_por_segundo(&c) * k;
@@ -654,6 +835,7 @@ int jogo_retorno(Jogo *j, int64_t agora, Retorno *r)
     ganhar(j, r->ouro);
     j->cristal += r->cristal; j->cristal_total += r->cristal;
     j->magma += r->magma; j->magma_total += r->magma;
+    if (r->ouro > 0 || r->cristal > 0 || r->magma > 0) j->offline_vezes++;
     conferir(j);
     return r->ouro > 0 || r->cristal > 0 || r->magma > 0;
 }
@@ -708,12 +890,12 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
 {
     uint8_t *p = b;
     p32(&p, 0x474F4C44u);          /* "GOLD" */
-    p32(&p, 10);
+    p32(&p, 12);
     pd(&p, j->ouro); pd(&p, j->total_run); pd(&p, j->total_geral);
     pd(&p, j->cliques); pd(&p, j->criticos); pd(&p, j->pepitas); pd(&p, j->segundos);
     for (int i = 0; i < NGER; i++) p32(&p, (uint32_t)j->ger[i]);
     for (int i = 0; i < NPOD; i++) *p++ = j->pod[i];
-    for (int i = 0; i < NCONQ; i++) *p++ = j->conq[i];
+    for (int i = 0; i < NCONQ_ANT; i++) *p++ = j->conq[i];
     p32(&p, j->barras);
     p32(&p, j->prestigios);
     *p++ = (uint8_t)((j->efeitos ? 1 : 0) | (j->musica ? 0 : 2));
@@ -732,12 +914,16 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
     for (int i = 0; i < 3; i++) *p++ = j->dourado[i];
     for (int i = 0; i < 9; i++) *p++ = j->tiers[i];
     for (int i = 0; i < 6; i++) *p++ = j->extra[i];
+    p32(&p, j->estrelas); p32(&p, j->ascensoes);
+    pd(&p, j->cristal_base); pd(&p, j->magma_base);
+    p32(&p, j->erupcoes); p32(&p, j->frenesis); p32(&p, j->offline_vezes); p32(&p, j->rank_vezes);
+    for (int i = NCONQ_ANT; i < NCONQ; i++) *p++ = j->conq[i];
     p32(&p, soma(b, (int)(p - b)));
 }
 
 int jogo_carregar(Jogo *j, const uint8_t *b, int n)
 {
-    const uint32_t ver = n == SAVE_TAM ? 10u : n == SAVE_TAM_V9 ? 9u : n == SAVE_TAM_V8 ? 8u : n == SAVE_TAM_V7 ? 7u : n == SAVE_TAM_V6 ? 6u : n == SAVE_TAM_V5 ? 5u : n == SAVE_TAM_V4 ? 4u : n == SAVE_TAM_V3 ? 3u : n == SAVE_TAM_V2 ? 2u : n == SAVE_TAM_V1 ? 1u : 0u;
+    const uint32_t ver = n == SAVE_TAM ? 12u : n == SAVE_TAM_V11 ? 11u : n == SAVE_TAM_V10 ? 10u : n == SAVE_TAM_V9 ? 9u : n == SAVE_TAM_V8 ? 8u : n == SAVE_TAM_V7 ? 7u : n == SAVE_TAM_V6 ? 6u : n == SAVE_TAM_V5 ? 5u : n == SAVE_TAM_V4 ? 4u : n == SAVE_TAM_V3 ? 3u : n == SAVE_TAM_V2 ? 2u : n == SAVE_TAM_V1 ? 1u : 0u;
     if (!ver) return 0;
     const uint8_t *p = b, *fim = b + n - 4;
     if (l32(&p) != 0x474F4C44u) return 0;
@@ -747,7 +933,7 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
     j->cliques = ld(&p); j->criticos = ld(&p); j->pepitas = ld(&p); j->segundos = ld(&p);
     for (int i = 0; i < NGER; i++) { uint32_t v = l32(&p); j->ger[i] = v > 999 ? 999 : (int)v; }
     for (int i = 0; i < NPOD; i++) j->pod[i] = *p++ != 0;
-    for (int i = 0; i < NCONQ; i++) j->conq[i] = *p++ != 0;
+    for (int i = 0; i < NCONQ_ANT; i++) j->conq[i] = *p++ != 0;
     j->barras = l32(&p);
     j->prestigios = l32(&p);
     { uint8_t e = *p++; j->efeitos = (e & 1) != 0; j->musica = (e & 2) == 0; }
@@ -782,6 +968,20 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
         }
         if (versao >= 7)
             for (int i = 0; i < 9; i++) { uint8_t v = *p++; j->clq[i] = v > jogo_clq_max(i % 3) ? (uint8_t)jogo_clq_max(i % 3) : v; }
+        {   /* campos da Ascensao ficam depois de clq, dourado, tiers e extra */
+            const uint8_t *q = p + (versao >= 8 ? 3 : 0) + (versao >= 9 ? 9 : 0) + (versao >= 10 ? 6 : 0);
+            if (versao >= 11) {
+                j->estrelas = l32(&q); j->ascensoes = l32(&q);
+                j->cristal_base = ld(&q); j->magma_base = ld(&q);
+                if (j->cristal_base < 0 || j->cristal_base > j->cristal_total) j->cristal_base = 0;
+                if (j->magma_base < 0 || j->magma_base > j->magma_total) j->magma_base = 0;
+                if (j->estrelas > 1000000u) j->estrelas = 1000000u;
+            }
+            if (versao >= 12) {
+                j->erupcoes = l32(&q); j->frenesis = l32(&q); j->offline_vezes = l32(&q); j->rank_vezes = l32(&q);
+                for (int i = NCONQ_ANT; i < NCONQ; i++) j->conq[i] = *q++ != 0;
+            }
+        }
         /* melhorador de clique removido: zera o que ja tinha sido comprado */
         memset(j->clq, 0, sizeof j->clq);
         memset(j->dourado, 0, sizeof j->dourado);

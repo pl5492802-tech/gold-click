@@ -93,3 +93,48 @@ MENU DE PAUSA (atualizacao)
 - A linha escolhida fica dourada com um brilho pulsando. Textos longos encolhem para caber.
 - Controles iguais: cima/baixo escolhe, A confirma, B ou START volta.
 - START > "Ranking" abre o ranking mundial por cima do jogo (o jogo fica parado). B volta para a pausa. Y/LB/RB trocam de mundo.
+
+
+MUNDOS COM REGRAS PROPRIAS (atualizacao)
+Ouro ...... constante: preco x1,15 por maquina; a producao dobra com 25, 50, 100 e 200 unidades.
+Cristal ... CADEIA: preco x1,14 por maquina e cada maquina rende +0,5% por maquina do nivel de baixo
+            (ex.: 50 Martelinhos dao +25% a cada Lapidador). Comprar o nivel anterior ajuda o proximo.
+Lava ...... EXPLOSIVA: preco x1,20 (mais caro), mas a producao dobra com 10, 25, 50 e 100 unidades
+            e a barra de CALOR vira producao: de x1,0 (frio) a x1,5 (cheia). Clicar mantem a lava quente.
+            Offline a lava rende como se estivesse fria (x1,0).
+Ajuste: game.c (cresc, marco_lava, sinergia_cristal, jogo_bonus_calor). Nao muda o formato do save.
+
+PAUSA > SALVAR E IR AO LOBBY (correcao)
+A ultima linha do menu de pausa agora salva e volta ao lobby (antes fechava o jogo). Para fechar o jogo use o botao Sair do lobby.
+
+
+ASCENSAO E COROA ETERNA (atualizacao)
+Aba nova "Ascensao" (a ultima). Meta de longo prazo do jogo.
+- Libera quando voce junta 1 bilhao de LAVA na jornada atual. Quanto mais lava, mais estrelas:
+  estrelas = raiz quadrada de (lava / 1 bilhao)  ->  1 bi = 1, 4 bi = 2, 9 bi = 3, 16 bi = 4...
+- Cada estrela da +50% PARA SEMPRE em ouro, cristal e lava (producao e cliques), acumulando entre ascensoes.
+- Para ascender: segure X por 3 segundos na aba Ascensao.
+- REINICIA: ouro, cristal e lava (maquinas, poderes e melhorias de clique), e volta para o Mundo do Ouro.
+- MANTEM: conquistas, Cofre (barras, macicas e prestigios), melhorias offline, estatisticas, configuracoes e ranking
+  (o ranking usa o total de todas as jornadas, nao cai ao ascender).
+- Depois da primeira ascensao o Cofre e o Mundo de Cristal ja abrem desde o inicio. O Vulcao reabre com 1 bi de cristal na nova jornada.
+- OBJETIVO FINAL: COROA ETERNA com 25 estrelas no total. Ao chegar la aparece o aviso e a barra fica verde; o jogo continua.
+- Save passou para a versao 11 (saves antigos abrem normalmente, com 0 estrelas).
+- Ajustes: game.h (ASC_MIN, ESTRELAS_FINAL), game.c (jogo_estrelas_ganhas, jogo_ascender, jogo_bonus_estrelas), app.c (ascensao).
+
+
+CONQUISTAS NOVAS (atualizacao)
+Agora sao 48 conquistas, de todos os mundos: ouro, cliques, Cofre, Cristal, Lava, erupcoes, pepitas, frenesi, offline, ranking, Ascensao e tempo de jogo.
+- Cada conquista vale PONTOS: cada ponto da +1% em ouro, cristal e lava (antes eram 15 conquistas de +1%). Total: 161 pontos.
+- Varias dao tambem uma RECOMPENSA extra (aparece na lista e no aviso ao desbloquear):
+    Clique +N% ..... clique mais forte em todos os mundos
+    Pepita +N% ..... pepitas aparecem mais rapido (maximo 50%)
+    Pepita +Ns ..... pepita fica mais tempo na tela (maximo +10 s)
+    Critico +N% .... mais chance de critico (maximo +20%)
+    Maquinas -N% ... maquinas mais baratas nos 3 mundos (maximo -25%)
+    Offline +N% .... mais eficiencia offline (maximo +30 pontos, teto 90%)
+    Calor +N% ...... a barra de erupcao enche mais rapido
+    Frenesi +Ns .... o frenesi dura mais (maximo +30 s)
+- TITULO pela quantidade de conquistas (aparece embaixo da lista): Aprendiz, Garimpeiro, Prospector, Mestre Minerador, Barao do Ouro, Lenda Viva, Imortal Dourado.
+- Contadores novos no save: erupcoes, frenesis, retornos offline e aberturas do ranking. Save v12 (saves antigos abrem normalmente e as 15 conquistas antigas continuam).
+- Ajustes: game.c (tabela CONQ, conferir), pontos e recompensas em cada linha da tabela.

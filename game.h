@@ -8,10 +8,13 @@
 #define NPODC 6       /* poderes de cristal (nao somem no prestigio) */
 #define NPODL 6       /* poderes de lava */
 #define LAVA_ABRE 1e9 /* cristal total para abrir o Mundo de Lava */
-#define NCONQ 15      /* conquistas */
+#define NCONQ_ANT 15  /* conquistas dos saves antigos (formato v1) */
+#define NCONQ 48      /* conquistas */
 #define NMACICA 10    /* barras macicas do Cofre Real */
 #define NAFK 5        /* niveis das melhorias do ganho offline */
 #define PRESTIGIOS_COFRE 3
+#define ASC_MIN 1e9          /* lava juntada na jornada para poder ascender (rende 1 estrela) */
+#define ESTRELAS_FINAL 25    /* Coroa Eterna: o objetivo final */
 
 enum { P_FERRO, P_LUVA, P_PEPITA, P_ACO, P_IMA, P_TURNO, P_AUTO, P_MIDAS, P_DIAMANTE, P_DINAMITE, P_SORTE, P_LASER };
 enum { EV_CLIQUE = 1, EV_CRITICO = 2, EV_COMPRA = 4, EV_CONQUISTA = 8, EV_PEPITA_SURGIU = 16,
@@ -22,7 +25,9 @@ enum { PR_OURO, PR_FRENESI, PR_FURIA, PR_CRITICO, PR_PROMO, PR_TESOURO, PR_RESSO
 
 typedef struct { const char *nome, *desc; double custo, producao; const char *nome_es, *desc_es; } Gerador;
 typedef struct { const char *nome, *desc; double custo; const char *nome_es, *desc_es; } Poder;
-typedef struct { const char *nome, *desc, *nome_es, *desc_es; } Conquista;
+/* recompensa extra de uma conquista (alem dos pontos de bonus geral) */
+enum { RC_NADA, RC_CLIQUE, RC_PEPITA, RC_PEPITA_T, RC_CRITICO, RC_BARATO, RC_OFFLINE, RC_CALOR, RC_FRENESI };
+typedef struct { const char *nome, *desc, *nome_es, *desc_es; int pts, rec, val; } Conquista;
 /* o que o jogador ganhou enquanto o console estava desligado */
 typedef struct { double segundos, pagos, ouro, cristal, magma; int limitado; } Retorno;
 
@@ -59,6 +64,10 @@ typedef struct {
     uint8_t afk_tempo, afk_efic;   /* niveis 0..NAFK-1 das melhorias offline (nao somem no prestigio) */
     float calor;              /* 0..1: enche clicando na lava; cheio = erupcao */
     double ultima_erupcao;
+    /* Ascensao (gravado): reinicia os tres mundos e da estrelas permanentes */
+    uint32_t estrelas, ascensoes;
+    uint32_t erupcoes, frenesis, offline_vezes, rank_vezes;   /* contadores das conquistas (gravado) */
+    double cristal_base, magma_base;   /* totais no instante da ultima ascensao (a jornada atual = total - base) */
     /* so durante o jogo */
     float combo;              /* 0..1, enche clicando */
     float pepita_t;           /* tempo ate surgir a proxima */
@@ -116,6 +125,7 @@ double jogo_lava_por_clique(const Jogo *j);
 double jogo_custo_gerl(const Jogo *j, int i);
 int    jogo_comprar_gerl(Jogo *j, int i);
 int    jogo_comprar_podl(Jogo *j, int i);
+double jogo_bonus_calor(const Jogo *j);         /* x1,0 a x1,5: calor da lava na producao de lava */
 double jogo_bonus_lava(const Jogo *j);          /* multiplicador que a lava da no cristal */              /* 0 se o mundo de cristal ainda esta trancado */
 /* ganho offline */
 int    jogo_afk_horas(const Jogo *j);             /* maximo de horas pagas por ausencia */
@@ -125,11 +135,22 @@ int    jogo_comprar_afk(Jogo *j, int i);
 void   jogo_afk_por_hora(const Jogo *j, double *ouro, double *cristal, double *magma);
 void   jogo_marcar_hora(Jogo *j, int64_t agora); /* chame a cada salvamento */
 int    jogo_retorno(Jogo *j, int64_t agora, Retorno *r);   /* ao abrir: paga a ausencia; 1 se pagou */
+/* ascensao: reinicia ouro, cristal e lava; estrelas dao bonus permanente em tudo */
+double   jogo_cristal_run(const Jogo *j);      /* cristal juntado na jornada atual */
+double   jogo_magma_run(const Jogo *j);        /* lava juntada na jornada atual */
+uint32_t jogo_estrelas_ganhas(const Jogo *j);  /* quantas uma ascensao daria agora */
+double   jogo_bonus_estrelas(const Jogo *j);   /* 1 + 0,5 por estrela */
+int      jogo_ascender(Jogo *j);
+/* conquistas: pontos viram bonus geral (+1% por ponto); cada uma pode dar uma recompensa extra */
+int         jogo_conq_pts(const Jogo *j);            /* soma dos pontos das conquistas ganhas */
+int         jogo_conq_rec(const Jogo *j, int rec);   /* soma dos valores da recompensa RC_* */
+int         jogo_conq_qtd(const Jogo *j);
+const char *jogo_titulo(const Jogo *j);              /* titulo pela quantidade de conquistas */
 uint32_t jogo_barras_ganhas(const Jogo *j);   /* quantas um prestigio daria agora */
 int    jogo_prestigiar(Jogo *j);
 
 /* salvamento: formato fixo, big-endian, com soma de verificacao */
-#define SAVE_TAM_V1 (8 + 7 * 8 + NGER * 4 + NPOD + NCONQ + 4 + 4 + 2 + 4)   /* sem o cofre */
+#define SAVE_TAM_V1 (8 + 7 * 8 + NGER * 4 + NPOD + NCONQ_ANT + 4 + 4 + 2 + 4)   /* sem o cofre */
 #define SAVE_TAM_V2 (SAVE_TAM_V1 + 1)
 #define SAVE_TAM_V3 (SAVE_TAM_V2 + 2 * 8 + NGER * 4 + 1)   /* com o Mundo de Cristal */
 #define SAVE_TAM_V4 (SAVE_TAM_V3 + NPODC)               /* com os poderes de cristal */
@@ -138,7 +159,9 @@ int    jogo_prestigiar(Jogo *j);
 #define SAVE_TAM_V7 (SAVE_TAM_V6 + 9)
 #define SAVE_TAM_V8 (SAVE_TAM_V7 + 3)
 #define SAVE_TAM_V9 (SAVE_TAM_V8 + 9)
-#define SAVE_TAM (SAVE_TAM_V9 + 6)                             /* com o melhorador de clique */
+#define SAVE_TAM_V10 (SAVE_TAM_V9 + 6)                         /* com o melhorador de clique */
+#define SAVE_TAM_V11 (SAVE_TAM_V10 + 4 + 4 + 8 + 8)            /* com a Ascensao */
+#define SAVE_TAM (SAVE_TAM_V11 + 16 + (NCONQ - NCONQ_ANT))     /* com as conquistas novas */
 void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM]);
 int  jogo_carregar(Jogo *j, const uint8_t *b, int n);   /* 1 se o arquivo vale */
 
