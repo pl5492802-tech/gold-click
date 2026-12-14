@@ -21,6 +21,7 @@
 
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 static int ocupado, pronto, estado, pendente;          /* estado: RANK_* */
+static int erro_cod, erro_pub;   /* ultimo motivo da falha: 1 DNS, 2 socket, 3 conectar, 4 enviar, 5 sem resposta, 6 resposta estranha, 8 thread, 100+ = codigo HTTP */
 static RankLinha lido[RANK_MAX];
 static int nlido;
 static char p_nome[24];
@@ -41,9 +42,9 @@ static int http_get(const char *caminho, char *saida, int max)
     memset(&dica, 0, sizeof dica);
     dica.ai_family = AF_INET;
     dica.ai_socktype = SOCK_STREAM;
-    if (getaddrinfo(HOST, "80", &dica, &r) != 0 || !r) return 0;
+    if (getaddrinfo(HOST, "80", &dica, &r) != 0 || !r) { erro_cod = 1; return 0; }
     int s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0) { freeaddrinfo(r); return 0; }
+    if (s < 0) { freeaddrinfo(r); erro_cod = 2; return 0; }
     struct timeval tv = { TEMPO_REDE, 0 };
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
@@ -60,12 +61,12 @@ static int http_get(const char *caminho, char *saida, int max)
         }
     }
     freeaddrinfo(r);
-    if (!ok) { close(s); return 0; }
+    if (!ok) { close(s); erro_cod = 3; return 0; }
     fcntl(s, F_SETFL, fl);
     char pedido[384];
     int n = snprintf(pedido, sizeof pedido,
         "GET %s HTTP/1.0\r\nHost: " HOST "\r\nUser-Agent: GoldClicker360\r\nConnection: close\r\n\r\n", caminho);
-    if (send(s, pedido, (size_t)n, 0) != n) { close(s); return 0; }
+    if (send(s, pedido, (size_t)n, 0) != n) { close(s); erro_cod = 4; return 0; }
     static char buf[8192];
     int tot = 0;
     for (;;) {
@@ -76,9 +77,11 @@ static int http_get(const char *caminho, char *saida, int max)
     }
     close(s);
     buf[tot] = 0;
-    if (strncmp(buf, "HTTP/1.", 7) != 0 || strncmp(buf + 9, "200", 3) != 0) return 0;
+    if (tot < 12) { erro_cod = 5; return 0; }
+    if (strncmp(buf, "HTTP/1.", 7) != 0) { erro_cod = 6; return 0; }
+    if (strncmp(buf + 9, "200", 3) != 0) { erro_cod = 100 + atoi(buf + 9); return 0; }   /* ex.: 301 = mandou para https */
     char *corpo = strstr(buf, "\r\n\r\n");
-    if (!corpo) return 0;
+    if (!corpo) { erro_cod = 6; return 0; }
     snprintf(saida, (size_t)max, "%s", corpo + 4);
     return 1;
 }
@@ -105,7 +108,7 @@ static void publicar(const RankLinha *t, int n, int est)
 {
     pthread_mutex_lock(&trava);
     memcpy(lido, t, sizeof lido);
-    nlido = n; estado = est; pronto = 1;
+    nlido = n; estado = est; pronto = 1; erro_pub = est == RANK_ERRO ? erro_cod : 0;
     pthread_mutex_unlock(&trava);
 }
 
@@ -174,7 +177,7 @@ void rede_ranking_pedir(const char *nome, const double pontos[3], int mundo)
     pthread_mutex_unlock(&trava);
     pthread_t t;
     if (pthread_create(&t, NULL, trabalho, NULL) == 0) pthread_detach(t);
-    else { pthread_mutex_lock(&trava); ocupado = 0; estado = RANK_ERRO; pronto = 1; pthread_mutex_unlock(&trava); }
+    else { pthread_mutex_lock(&trava); ocupado = 0; estado = RANK_ERRO; erro_pub = 8; pronto = 1; pthread_mutex_unlock(&trava); }
 }
 
 int rede_ranking_pegar(App *a)
@@ -184,6 +187,7 @@ int rede_ranking_pegar(App *a)
     if (pronto) {
         pronto = 0; r = 1;
         a->rank_estado = estado;
+        a->rank_erro = erro_pub;
         a->rank_n = nlido;
         memcpy(a->rank, lido, sizeof lido);
     }

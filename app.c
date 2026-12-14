@@ -1789,6 +1789,8 @@ static void tela_ranking(const App *a)
     } else if (a->rank_estado == RANK_ERRO) {
         sombra(640, 300, 24, 0xFFFFB0A0, 1, TR("Sem conexão com o servidor.", "Sin conexión con el servidor."));
         sombra(640, 340, 18, 0xFFE8E4F0, 1, TR("Internet lenta? Aperte Y para tentar de novo.", "¿Internet lenta? Pulsa Y para reintentar."));
+        snprintf(s, sizeof s, TR("Código do erro: %d", "Código de error: %d"), a->rank_erro);
+        sombra(640, 372, 16, 0xFFC8BCAC, 1, s);
     } else if (a->rank_n == 0) {
         sombra(640, 312, 24, 0xFFFFFFFF, 1, TR("Ninguém no ranking ainda. Seja o primeiro!", "Nadie en el ranking todavía. Sé el primero!"));
     } else {
@@ -1811,7 +1813,12 @@ static void tela_ranking(const App *a)
         if (pos) snprintf(s, sizeof s, "%dº", pos); else snprintf(s, sizeof s, "--");
         sombra(692 * K, 797 * K - 28, 46, 0xFFFFF020, 1, s);
         ouro_cheio(a->rank_pontos, n, sizeof n);
-        sombra(1415 * K, 797 * K - 20, 34, 0xFFFFF020, 2, n);
+        float fs = 34, larg = txt_larg(fs, n), livre = 235;     /* o "Seu Ouro:" ja vem na arte: o numero nao pode passar dele */
+        if (larg > livre) {
+            fs = fs * livre / larg;
+            if (fs < 22) { formatar(a->rank_pontos, n, sizeof n); fs = 34; }
+        }
+        sombra(1415 * K, 797 * K - 20, fs, 0xFFFFF020, 2, n);
     }
     float x = 100;
     botao(x, 676, "Y", 0xFFC99A10, TR("Atualizar", "Actualizar"), &x);
