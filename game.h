@@ -15,10 +15,17 @@
 #define PRESTIGIOS_COFRE 3
 #define ASC_MIN 1e9          /* lava juntada na jornada para poder ascender (rende 1 estrela) */
 #define ESTRELAS_FINAL 25    /* Coroa Eterna: o objetivo final */
+/* missoes diarias */
+#define NMISSOES 3           /* missoes por dia */
+#define NTIPOS_MISSAO 5      /* tipos sorteados: 3 por dia */
+#define DIA_FUSO (-3 * 3600) /* o dia vira a meia-noite de Brasilia (UTC-3); mude aqui se o relogio do console estiver em outro fuso */
+#define BAU_MIN 30           /* minutos de producao do Bau Diario */
+#define BAU_BONUS_DIA 3      /* a partir do 3o dia seguido o premio de producao ganha +25% */
+#define BAU_ESPECIAL_DIA 7   /* o 7o dia seguido abre o Bau Especial (o ciclo recomeca depois) */
 
 enum { P_FERRO, P_LUVA, P_PEPITA, P_ACO, P_IMA, P_TURNO, P_AUTO, P_MIDAS, P_DIAMANTE, P_DINAMITE, P_SORTE, P_LASER };
 enum { EV_CLIQUE = 1, EV_CRITICO = 2, EV_COMPRA = 4, EV_CONQUISTA = 8, EV_PEPITA_SURGIU = 16,
-       EV_PEPITA = 32, EV_PRESTIGIO = 64, EV_NEGADO = 128, EV_ERUPCAO = 256 };
+       EV_PEPITA = 32, EV_PRESTIGIO = 64, EV_NEGADO = 128, EV_ERUPCAO = 256, EV_MISSAO = 512 };
 
 /* premios da pepita */
 enum { PR_OURO, PR_FRENESI, PR_FURIA, PR_CRITICO, PR_PROMO, PR_TESOURO, PR_RESSONANCIA, PR_ERUPCAO, PR_CALOR };
@@ -28,6 +35,9 @@ typedef struct { const char *nome, *desc; double custo; const char *nome_es, *de
 /* recompensa extra de uma conquista (alem dos pontos de bonus geral) */
 enum { RC_NADA, RC_CLIQUE, RC_PEPITA, RC_PEPITA_T, RC_CRITICO, RC_BARATO, RC_OFFLINE, RC_CALOR, RC_FRENESI };
 typedef struct { const char *nome, *desc, *nome_es, *desc_es; int pts, rec, val; } Conquista;
+enum { M_CLIQUES, M_PEPITAS, M_CRITICOS, M_MAQUINAS, M_TEMPO };   /* tipos de missao diaria */
+/* o que o Bau Diario deu (ou daria): escolha 0 = producao, 1 = barra do Cofre */
+typedef struct { int escolha, ciclo, bonus, especial; double ouro, cristal, magma, segundos; uint32_t barras; } Bau;
 /* o que o jogador ganhou enquanto o console estava desligado */
 typedef struct { double segundos, pagos, ouro, cristal, magma; int limitado; } Retorno;
 
@@ -68,6 +78,13 @@ typedef struct {
     uint32_t estrelas, ascensoes;
     uint32_t erupcoes, frenesis, offline_vezes, rank_vezes;   /* contadores das conquistas (gravado) */
     double cristal_base, magma_base;   /* totais no instante da ultima ascensao (a jornada atual = total - base) */
+    /* Missoes diarias (gravado) */
+    uint32_t dia;             /* numero do dia das missoes de hoje (0 = ainda sem relogio) */
+    uint32_t ultimo_ok;       /* ultimo dia em que o Bau Diario foi aberto */
+    uint32_t seq;             /* dias seguidos com o bau aberto */
+    uint8_t dia_feitas;       /* bits 0..2: missoes ja cumpridas hoje; bit 3: bau aberto hoje */
+    double dia_base[NTIPOS_MISSAO];   /* contadores no inicio do dia: progresso = contador - base */
+    double maq_compradas;     /* maquinas compradas desde sempre (conta para a missao) */
     /* so durante o jogo */
     float combo;              /* 0..1, enche clicando */
     float pepita_t;           /* tempo ate surgir a proxima */
@@ -86,6 +103,8 @@ typedef struct {
     double ultimo_ganho;      /* do ultimo clique */
     double ultima_pepita;     /* ouro da ultima pepita; 0 = foi frenesi */
     int ultima_conquista;
+    int ultima_missao;        /* ultima missao cumprida (para o aviso) */
+    int dia_nova;             /* 1 = o dia virou e as missoes mudaram (o app avisa e zera) */
 } Jogo;
 
 void   jogo_novo(Jogo *j, uint32_t semente);
@@ -146,6 +165,17 @@ int         jogo_conq_pts(const Jogo *j);            /* soma dos pontos das conq
 int         jogo_conq_rec(const Jogo *j, int rec);   /* soma dos valores da recompensa RC_* */
 int         jogo_conq_qtd(const Jogo *j);
 const char *jogo_titulo(const Jogo *j);              /* titulo pela quantidade de conquistas */
+/* missoes diarias: 3 por dia (sorteadas pelo numero do dia); cumprir as 3 libera o Bau Diario, que se abre uma vez por dia.
+   Dias seguidos (bau aberto) aumentam o premio; faltar um dia zera a sequencia. */
+int    jogo_missoes_ativas(const Jogo *j);                        /* 0 = sem relogio valido: sem missoes */
+void   jogo_missao(const Jogo *j, int i, int *tipo, double *prog, double *meta);
+int    jogo_missao_feita(const Jogo *j, int i);
+int    jogo_bau_pronto(const Jogo *j);                            /* 3 missoes cumpridas e bau ainda fechado */
+int    jogo_bau_aberto(const Jogo *j);                            /* ja abriu hoje */
+int    jogo_ciclo_hoje(const Jogo *j);                            /* 1..7: dia da sequencia que o bau de hoje vale */
+void   jogo_bau_previa(const Jogo *j, int escolha, Bau *b);       /* o que daria agora (nao aplica) */
+int    jogo_bau_abrir(Jogo *j, int escolha, Bau *b);              /* 1 se abriu */
+int64_t jogo_dia_restante(const Jogo *j);                         /* segundos ate as proximas missoes (0 = desconhecido) */
 uint32_t jogo_barras_ganhas(const Jogo *j);   /* quantas um prestigio daria agora */
 int    jogo_prestigiar(Jogo *j);
 
@@ -161,7 +191,8 @@ int    jogo_prestigiar(Jogo *j);
 #define SAVE_TAM_V9 (SAVE_TAM_V8 + 9)
 #define SAVE_TAM_V10 (SAVE_TAM_V9 + 6)                         /* com o melhorador de clique */
 #define SAVE_TAM_V11 (SAVE_TAM_V10 + 4 + 4 + 8 + 8)            /* com a Ascensao */
-#define SAVE_TAM (SAVE_TAM_V11 + 16 + (NCONQ - NCONQ_ANT))     /* com as conquistas novas */
+#define SAVE_TAM_V12 (SAVE_TAM_V11 + 16 + (NCONQ - NCONQ_ANT))  /* com as conquistas novas */
+#define SAVE_TAM (SAVE_TAM_V12 + 4 + 4 + 4 + 1 + NTIPOS_MISSAO * 8 + 8)   /* com as missoes diarias */
 void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM]);
 int  jogo_carregar(Jogo *j, const uint8_t *b, int n);   /* 1 se o arquivo vale */
 

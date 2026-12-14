@@ -349,6 +349,8 @@ static void ganhar(Jogo *j, double v)
     j->total_geral += v;
 }
 
+static void missoes_conferir(Jogo *j);
+
 static void conferir(Jogo *j)
 {
     int maquinas = 0, poderes = 0, mc = 0, ml = 0, pc = 0, pl = 0, tipos_c = 1;
@@ -457,6 +459,7 @@ void jogo_passo(Jogo *j, float dt)
         j->eventos |= EV_PEPITA_SURGIU;
     }
     conferir(j);
+    missoes_conferir(j);
 }
 
 int jogo_clq_max(int k) { return k >= 7 ? 10 : k >= 3 ? 100 : k == 0 ? 20 : 10; }
@@ -544,6 +547,7 @@ int jogo_comprar_gerador(Jogo *j, int i)
     if (j->ouro < c || j->ger[i] >= 999) { j->eventos |= EV_NEGADO; return 0; }
     j->ouro -= c;
     j->ger[i]++;
+    j->maq_compradas++;
     j->eventos |= EV_COMPRA;
     return 1;
 }
@@ -559,6 +563,7 @@ int jogo_comprar_gerc(Jogo *j, int i)
     if (!jogo_cristal_aberto(j) || j->cristal < c || j->gerc[i] >= 999) { j->eventos |= EV_NEGADO; return 0; }
     j->cristal -= c;
     j->gerc[i]++;
+    j->maq_compradas++;
     j->eventos |= EV_COMPRA;
     return 1;
 }
@@ -583,6 +588,7 @@ int jogo_comprar_gerl(Jogo *j, int i)
     if (!jogo_lava_aberto(j) || j->magma < c || j->gerl[i] >= 999) { j->eventos |= EV_NEGADO; return 0; }
     j->magma -= c;
     j->gerl[i]++;
+    j->maq_compradas++;
     j->eventos |= EV_COMPRA;
     return 1;
 }
@@ -765,7 +771,7 @@ int jogo_comprar_lote(Jogo *j, int mundo, int i, int n)
 static const int AFK_HORAS[NAFK] = { 2, 4, 8, 12, 24 };
 static const int AFK_PCT[NAFK] = { 20, 30, 40, 50, 60 };
 static const double AFK_CUSTO[2][NAFK - 1] = { { 2e6, 5e7, 1e9, 2e10 }, { 1e6, 2e7, 4e8, 8e9 } };
-#define HORA_MIN 1700000000LL      /* antes disso o relogio do console se perdeu (pilha) */
+#define HORA_MIN 1100000000LL      /* antes disso (nov/2004) o relogio do console se perdeu (pilha) */
 
 static int nivel_afk(const Jogo *j, int i)
 {
@@ -807,9 +813,143 @@ void jogo_afk_por_hora(const Jogo *j, double *ouro, double *cristal, double *mag
     *magma = jogo_lava_por_segundo(&c) * k;
 }
 
+/* ---------- missoes diarias ----------
+   O dia e contado pela maior hora ja vista (j->visto), a mesma protecao do ganho offline: voltar o relogio
+   nao da missoes novas. Cada missao mede um contador que so cresce (cliques, pepitas, criticos, maquinas
+   compradas, tempo de jogo) menos o valor guardado na virada do dia, entao nada e perdido ao fechar o jogo.
+   As 3 missoes do dia saem do numero do dia, sem precisar gravar quais sao. */
+static double contador(const Jogo *j, int tipo)
+{
+    switch (tipo) {
+    case M_CLIQUES: return j->cliques;
+    case M_PEPITAS: return j->pepitas;
+    case M_CRITICOS: return j->criticos;
+    case M_MAQUINAS: return j->maq_compradas;
+    default: return j->segundos;
+    }
+}
+
+static const double META_MISSAO[NTIPOS_MISSAO] = { 500, 3, 30, 15, 600 };
+
+static void tipos_do_dia(uint32_t d, int t[NMISSOES])
+{
+    int p[NTIPOS_MISSAO];
+    for (int i = 0; i < NTIPOS_MISSAO; i++) p[i] = i;
+    uint32_t x = d * 2654435761u + 12345u;
+    for (int i = 0; i < NMISSOES; i++) {
+        x = x * 1664525u + 1013904223u;
+        int k = i + (int)((x >> 16) % (uint32_t)(NTIPOS_MISSAO - i));
+        int tmp = p[i]; p[i] = p[k]; p[k] = tmp;
+        t[i] = p[i];
+    }
+}
+
+int jogo_missoes_ativas(const Jogo *j) { return j->dia != 0; }
+
+void jogo_missao(const Jogo *j, int i, int *tipo, double *prog, double *meta)
+{
+    int t[NMISSOES];
+    if (i < 0 || i >= NMISSOES) i = 0;
+    tipos_do_dia(j->dia, t);
+    double p = j->dia ? contador(j, t[i]) - j->dia_base[t[i]] : 0, m = META_MISSAO[t[i]];
+    if (p < 0) p = 0;
+    if (p > m) p = m;
+    if (j->dia && (j->dia_feitas & (1 << i))) p = m;   /* cumprida fica cumprida */
+    if (tipo) *tipo = t[i];
+    if (prog) *prog = p;
+    if (meta) *meta = m;
+}
+
+int jogo_missao_feita(const Jogo *j, int i) { return j->dia && (j->dia_feitas & (1 << i)); }
+
+static void missoes_conferir(Jogo *j)
+{
+    if (!j->dia) return;
+    for (int i = 0; i < NMISSOES; i++) {
+        if (j->dia_feitas & (1 << i)) continue;
+        double p, m;
+        jogo_missao(j, i, NULL, &p, &m);
+        if (p >= m) {
+            j->dia_feitas |= (uint8_t)(1 << i);
+            j->ultima_missao = i;
+            j->eventos |= EV_MISSAO;
+        }
+    }
+}
+
+int jogo_bau_aberto(const Jogo *j) { return j->dia && (j->dia_feitas & 8); }
+int jogo_bau_pronto(const Jogo *j) { return j->dia && (j->dia_feitas & 7) == 7 && !(j->dia_feitas & 8); }
+
+int jogo_ciclo_hoje(const Jogo *j)
+{
+    uint32_t n = jogo_bau_aberto(j) ? j->seq : j->seq + 1;   /* sequencia contando o bau de hoje */
+    return (int)((n - 1) % BAU_ESPECIAL_DIA) + 1;
+}
+
+void jogo_bau_previa(const Jogo *j, int escolha, Bau *b)
+{
+    memset(b, 0, sizeof *b);
+    b->escolha = escolha ? 1 : 0;
+    b->ciclo = jogo_ciclo_hoje(j);
+    b->especial = b->ciclo == BAU_ESPECIAL_DIA;
+    b->bonus = !b->especial && b->ciclo >= BAU_BONUS_DIA;
+    double min = 0;
+    if (b->especial) { b->barras = 3; min = 120; }               /* especial: as duas coisas */
+    else if (b->escolha) b->barras = 1;
+    else min = BAU_MIN * (b->bonus ? 1.25 : 1.0);
+    if (min > 0) {
+        Jogo c = *j;
+        c.frenesi = c.bonus_t = c.calor = 0;                     /* efeito passageiro nao conta */
+        b->segundos = min * 60.0;
+        b->ouro = jogo_por_segundo(&c) * b->segundos;
+        b->cristal = jogo_cristal_por_segundo(&c) * b->segundos;
+        b->magma = jogo_lava_por_segundo(&c) * b->segundos;
+        if (b->ouro < 500) b->ouro = 500;                        /* quem ainda nao tem maquinas ganha um empurrao */
+    }
+}
+
+int jogo_bau_abrir(Jogo *j, int escolha, Bau *b)
+{
+    Bau tmp;
+    if (!b) b = &tmp;
+    if (!jogo_bau_pronto(j)) { j->eventos |= EV_NEGADO; return 0; }
+    jogo_bau_previa(j, escolha, b);
+    ganhar(j, b->ouro);
+    j->cristal += b->cristal; j->cristal_total += b->cristal;
+    j->magma += b->magma; j->magma_total += b->magma;
+    j->barras += b->barras;
+    j->dia_feitas |= 8;
+    j->ultimo_ok = j->dia;
+    j->seq++;
+    j->eventos |= EV_PRESTIGIO;
+    return 1;
+}
+
+/* a partir da hora vista, troca de dia: guarda os contadores e sorteia as novas missoes */
+static void dia_atualizar(Jogo *j)
+{
+    if (j->visto < HORA_MIN) return;
+    int64_t t = j->visto + DIA_FUSO;
+    uint32_t d = (uint32_t)(t / 86400);
+    if (d <= j->dia) return;
+    if (j->seq && j->ultimo_ok + 1 < d) j->seq = 0;              /* faltou pelo menos um dia: a sequencia volta ao comeco */
+    j->dia = d;
+    j->dia_feitas = 0;
+    for (int i = 0; i < NTIPOS_MISSAO; i++) j->dia_base[i] = contador(j, i);
+    j->dia_nova = 1;
+}
+
+int64_t jogo_dia_restante(const Jogo *j)
+{
+    if (j->visto < HORA_MIN) return 0;
+    int64_t t = j->visto + DIA_FUSO;
+    return 86400 - t % 86400;
+}
+
 void jogo_marcar_hora(Jogo *j, int64_t agora)
 {
     if (agora >= HORA_MIN && agora > j->visto) j->visto = agora;
+    dia_atualizar(j);
 }
 
 int jogo_retorno(Jogo *j, int64_t agora, Retorno *r)
@@ -817,9 +957,10 @@ int jogo_retorno(Jogo *j, int64_t agora, Retorno *r)
     memset(r, 0, sizeof *r);
     if (agora < HORA_MIN) return 0;                       /* relogio perdido: nao paga */
     int64_t antes = j->visto;
-    if (antes < HORA_MIN) { j->visto = agora; return 0; } /* save sem hora: comeca agora */
+    if (antes < HORA_MIN) { j->visto = agora; dia_atualizar(j); return 0; } /* save sem hora: comeca agora */
     if (agora <= antes) return 0;                         /* data voltou: guarda a maior */
     j->visto = agora;
+    dia_atualizar(j);
     int64_t fora = agora - antes;
     if (fora < 60) return 0;
     double limite = jogo_afk_horas(j) * 3600.0, t = (double)fora;
@@ -890,7 +1031,7 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
 {
     uint8_t *p = b;
     p32(&p, 0x474F4C44u);          /* "GOLD" */
-    p32(&p, 12);
+    p32(&p, 13);
     pd(&p, j->ouro); pd(&p, j->total_run); pd(&p, j->total_geral);
     pd(&p, j->cliques); pd(&p, j->criticos); pd(&p, j->pepitas); pd(&p, j->segundos);
     for (int i = 0; i < NGER; i++) p32(&p, (uint32_t)j->ger[i]);
@@ -918,12 +1059,16 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
     pd(&p, j->cristal_base); pd(&p, j->magma_base);
     p32(&p, j->erupcoes); p32(&p, j->frenesis); p32(&p, j->offline_vezes); p32(&p, j->rank_vezes);
     for (int i = NCONQ_ANT; i < NCONQ; i++) *p++ = j->conq[i];
+    p32(&p, j->dia); p32(&p, j->ultimo_ok); p32(&p, j->seq);
+    *p++ = j->dia_feitas;
+    for (int i = 0; i < NTIPOS_MISSAO; i++) pd(&p, j->dia_base[i]);
+    pd(&p, j->maq_compradas);
     p32(&p, soma(b, (int)(p - b)));
 }
 
 int jogo_carregar(Jogo *j, const uint8_t *b, int n)
 {
-    const uint32_t ver = n == SAVE_TAM ? 12u : n == SAVE_TAM_V11 ? 11u : n == SAVE_TAM_V10 ? 10u : n == SAVE_TAM_V9 ? 9u : n == SAVE_TAM_V8 ? 8u : n == SAVE_TAM_V7 ? 7u : n == SAVE_TAM_V6 ? 6u : n == SAVE_TAM_V5 ? 5u : n == SAVE_TAM_V4 ? 4u : n == SAVE_TAM_V3 ? 3u : n == SAVE_TAM_V2 ? 2u : n == SAVE_TAM_V1 ? 1u : 0u;
+    const uint32_t ver = n == SAVE_TAM ? 13u : n == SAVE_TAM_V12 ? 12u : n == SAVE_TAM_V11 ? 11u : n == SAVE_TAM_V10 ? 10u : n == SAVE_TAM_V9 ? 9u : n == SAVE_TAM_V8 ? 8u : n == SAVE_TAM_V7 ? 7u : n == SAVE_TAM_V6 ? 6u : n == SAVE_TAM_V5 ? 5u : n == SAVE_TAM_V4 ? 4u : n == SAVE_TAM_V3 ? 3u : n == SAVE_TAM_V2 ? 2u : n == SAVE_TAM_V1 ? 1u : 0u;
     if (!ver) return 0;
     const uint8_t *p = b, *fim = b + n - 4;
     if (l32(&p) != 0x474F4C44u) return 0;
@@ -980,6 +1125,15 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
             if (versao >= 12) {
                 j->erupcoes = l32(&q); j->frenesis = l32(&q); j->offline_vezes = l32(&q); j->rank_vezes = l32(&q);
                 for (int i = NCONQ_ANT; i < NCONQ; i++) j->conq[i] = *q++ != 0;
+            }
+            if (versao >= 13) {
+                j->dia = l32(&q); j->ultimo_ok = l32(&q); j->seq = l32(&q);
+                j->dia_feitas = *q++ & 15;
+                for (int i = 0; i < NTIPOS_MISSAO; i++) j->dia_base[i] = ld(&q);
+                j->maq_compradas = ld(&q);
+                for (int i = 0; i < NTIPOS_MISSAO; i++)          /* base maior que o contador so vem de arquivo estragado */
+                    if (j->dia_base[i] > contador(j, i)) j->dia_base[i] = contador(j, i);
+                if (j->seq > 1000000u) j->seq = 1000000u;
             }
         }
         /* melhorador de clique removido: zera o que ja tinha sido comprado */

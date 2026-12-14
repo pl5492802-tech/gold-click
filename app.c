@@ -314,11 +314,23 @@ static void qtd_nome(int q, char *s, int n)
     else snprintf(s, n, "x%d", QTD_N[q]);
 }
 
+/* nome curto de cada tipo de missao diaria */
+static const char *missao_nome(int tipo)
+{
+    switch (tipo) {
+    case M_CLIQUES:  return TR("Clicar na moeda", "Hacer clic en la moneda");
+    case M_PEPITAS:  return TR("Pegar pepitas", "Atrapar pepitas");
+    case M_CRITICOS: return TR("Acertar cliques críticos", "Lograr clics críticos");
+    case M_MAQUINAS: return TR("Comprar máquinas", "Comprar máquinas");
+    default:         return TR("Jogar por 10 minutos", "Jugar 10 minutos");
+    }
+}
+
 static int mundo_atual;   /* copia de a->j.mundo para linhas() */
 
 static int linhas(int aba)
 {
-    return aba == ABA_GARIMPO ? NGER : aba == ABA_PODERES ? (mundo_atual == 2 ? NPODL : mundo_atual ? NPODC : NPOD) : aba == ABA_CONQUISTAS ? NCONQ : aba == ABA_OFFLINE ? 2 : 1;
+    return aba == ABA_GARIMPO ? NGER : aba == ABA_PODERES ? (mundo_atual == 2 ? NPODL : mundo_atual ? NPODC : NPOD) : aba == ABA_CONQUISTAS ? NCONQ : aba == ABA_OFFLINE || aba == ABA_MISSOES ? 2 : 1;
 }
 
 static void mover(App *a, int d)
@@ -554,7 +566,7 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
         }
         unsigned ev = a->eventos;
         jogo_passo(&a->j, dt);
-        a->eventos = ev | (a->j.eventos & ~(unsigned)EV_CONQUISTA);
+        a->eventos = ev | (a->j.eventos & ~(unsigned)(EV_CONQUISTA | EV_MISSAO));
         a->j.eventos = 0;
         animar(a, dt);
         return;
@@ -621,6 +633,23 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
             avisar(a, TR("BARRA MACIÇA!", "¡LINGOTE MACIZO!"), s);
             espalhar(a, MX, MY, 60, 0);
             a->gravar = 1;
+        }
+        if (a->aba == ABA_MISSOES) {
+            Bau b;
+            if (jogo_bau_abrir(&a->j, a->sel[ABA_MISSOES], &b)) {
+                char s[96], n[32];
+                if (b.especial) {
+                    avisar(a, TR("BAÚ ESPECIAL!", "¡COFRE ESPECIAL!"), TR("3 barras do Cofre e 2 h de produção", "3 lingotes del Cofre y 2 h de producción"));
+                } else if (b.escolha) {
+                    avisar(a, TR("BAÚ DIÁRIO!", "¡COFRE DIARIO!"), TR("+1 barra do Cofre (+5% de ouro para sempre)", "+1 lingote del Cofre (+5% de oro para siempre)"));
+                } else {
+                    formatar(b.ouro, n, sizeof n);
+                    snprintf(s, sizeof s, TR("%d min de produção: +%s de ouro", "%d min de producción: +%s de oro"), (int)(b.segundos / 60), n);
+                    avisar(a, TR("BAÚ DIÁRIO!", "¡COFRE DIARIO!"), s);
+                }
+                espalhar(a, 916, 520, b.especial ? 90 : 60, 0);
+                a->gravar = 1;
+            }
         }
         if (a->aba == ABA_PRESTIGIO && !jogo_barras_ganhas(&a->j)) a->j.eventos |= EV_NEGADO;
         if (a->aba == ABA_ASCENSAO && !jogo_estrelas_ganhas(&a->j)) a->j.eventos |= EV_NEGADO;
@@ -690,6 +719,23 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
             avisar(a, TR("O VULCÃO DESPERTOU!", "¡EL VOLCÁN DESPERTÓ!"), TR("Aperte BACK para ir ao Mundo de Lava", "Pulsa BACK para ir al Mundo de Lava"));
             a->eventos |= EV_PRESTIGIO;
         }
+    }
+    if ((a->eventos & EV_MISSAO) && a->j.ultima_missao >= 0) {
+        if (jogo_bau_pronto(&a->j))
+            avisar(a, TR("BAÚ DIÁRIO PRONTO!", "¡COFRE DIARIO LISTO!"), TR("Abra na aba Missões", "Ábrelo en la pestaña Misiones"));
+        else {
+            char nm[64];
+            int t;
+            jogo_missao(&a->j, a->j.ultima_missao, &t, NULL, NULL);
+            snprintf(nm, sizeof nm, "%s", missao_nome(t));
+            avisar(a, TR("MISSÃO CUMPRIDA!", "¡MISIÓN CUMPLIDA!"), nm);
+        }
+        espalhar(a, MX, MY, 24, 0);
+    }
+    if (a->j.dia_nova && a->aviso_t <= 0) {    /* espera o aviso anterior (ex.: jogo carregado) sumir */
+        a->j.dia_nova = 0;
+        avisar(a, TR("MISSÕES DIÁRIAS!", "¡MISIONES DIARIAS!"), TR("Veja a aba Missões (LB/RB)", "Mira la pestaña Misiones (LB/RB)"));
+        a->eventos |= EV_MISSAO;
     }
     if (a->eventos & EV_CONQUISTA)
     {
@@ -1115,11 +1161,116 @@ static void ascensao(const App *a)
     else txt(916, 540, 21, 0xFF9A90A8, 1, TR("Ainda não dá para ascender", "Aún no puedes ascender"));
 }
 
+/* texto que encolhe ate caber na largura dada */
+static void txt_cabe(float x, float y, float px, float larg, uint32_t cor, int al, const char *s)
+{
+    while (px > 11 && txt_larg(px, s) > larg) px--;
+    txt(x, y, px, cor, al, s);
+}
+
+/* aba Missoes: as 3 missoes do dia, a sequencia de 7 dias e o Bau Diario */
+static void missoes(const App *a, int sel)
+{
+    const Jogo *j = &a->j;
+    char s[160], n[32];
+    sombra(916, 84, 30, OURO_TXT, 1, TR("MISSÕES DIÁRIAS", "MISIONES DIARIAS"));
+    if (!jogo_missoes_ativas(j)) {
+        txt(916, 300, 22, 0xFFFFFFFF, 1, TR("Relógio do console indisponível", "Reloj de la consola no disponible"));
+        txt_cabe(916, 340, 18, 560, CINZA, 1, TR("As missões voltam quando a data do console estiver certa.", "Las misiones vuelven cuando la fecha de la consola sea correcta."));
+        return;
+    }
+    const int ciclo = jogo_ciclo_hoje(j), aberto = jogo_bau_aberto(j), pronto = jogo_bau_pronto(j);
+
+    /* sequencia: 7 casas; dia 3 muda o premio e dia 7 e o bau especial */
+    if (j->seq == 0) snprintf(s, sizeof s, "%s", TR("Abra o baú hoje para começar sua sequência", "Abre el cofre hoy para empezar tu racha"));
+    else if (j->seq == 1) snprintf(s, sizeof s, "%s", TR("Sequência: 1 dia seguido", "Racha: 1 día seguido"));
+    else snprintf(s, sizeof s, TR("Sequência: %u dias seguidos", "Racha: %u días seguidos"), (unsigned)j->seq);
+    txt_cabe(916, 122, 18, 560, 0xFFFFFFFF, 1, s);
+    for (int i = 0; i < 7; i++) {
+        float x = 716 + i * 58.0f;
+        int d = i + 1, feito = d < ciclo || (d == ciclo && aberto), hoje = d == ciclo && !aberto;
+        if (hoje) caixa(x - 3, 147, 58, 44, 11, alfa(0xFFF5B82E, 0.65f + 0.35f * sinf(a->t * 5.0f)));
+        caixa(x, 150, 52, 38, 9, feito ? 0xFF3E8E4A : 0xFF322442);
+        snprintf(n, sizeof n, "%d", d);
+        txt(x + 26, 156, 20, feito || hoje ? 0xFFFFFFFF : 0xFF8A8298, 1, n);
+        if (d == BAU_BONUS_DIA) txt(x + 26, 192, 13, OURO_TXT, 1, "+25%");
+        if (d == BAU_ESPECIAL_DIA) txt(x + 26, 192, 13, OURO_TXT, 1, TR("ESPECIAL", "ESPECIAL"));
+    }
+
+    /* as tres missoes */
+    for (int i = 0; i < NMISSOES; i++) {
+        float y = 214 + i * 68.0f;
+        int t;
+        double p, mt;
+        jogo_missao(j, i, &t, &p, &mt);
+        int feita = jogo_missao_feita(j, i);
+        caixa(614, y, 604, 62, 10, feita ? 0xA0204A2C : 0x80322442);
+        spr(S_ICONES + 20, 624, y + 3, 56, 56, feita ? 0xFFFFFFFF : 0xFFB0A8C0);
+        txt(694, y + 6, 21, feita ? 0xFF8FE89A : 0xFFFFFFFF, 0, missao_nome(t));
+        caixa(694, y + 38, 380, 14, 7, 0xFF1B1226);
+        if (p > 0) caixa(694, y + 38, fmaxf(14.0f, 380.0f * (float)(p / mt)), 14, 7, feita ? 0xFF70E070 : 0xFFF5B82E);
+        if (feita) txt(1204, y + 8, 22, 0xFF70E070, 2, TR("FEITA", "HECHA"));
+        else {
+            if (t == M_TEMPO) snprintf(s, sizeof s, "%d / %d min", (int)(p / 60), (int)(mt / 60));
+            else snprintf(s, sizeof s, "%d / %d", (int)p, (int)mt);
+            txt(1204, y + 8, 22, 0xFFFFFFFF, 2, s);
+        }
+    }
+
+    /* o Bau Diario */
+    sombra(916, 424, 24, OURO_TXT, 1, TR("BAÚ DIÁRIO", "COFRE DIARIO"));
+    if (pronto) {
+        Bau b0, b1;
+        jogo_bau_previa(j, 0, &b0);
+        jogo_bau_previa(j, 1, &b1);
+        if (b0.especial) {
+            linha(a, 468, 1, 21, TR("BAÚ ESPECIAL!", "¡COFRE ESPECIAL!"),
+                  TR("3 barras do Cofre e 2 h de produção", "3 lingotes del Cofre y 2 h de producción"), 0);
+        } else {
+            formatar(b0.ouro, n, sizeof n);
+            snprintf(s, sizeof s, TR("Ouro, cristal e lava das máquinas (+%s de ouro)", "Oro, cristal y lava de las máquinas (+%s de oro)"), n);
+            desc_max = 400;
+            linha(a, 458, sel == 0, 4, b0.bonus ? TR("37,5 min de produção", "37,5 min de producción") : TR("30 min de produção", "30 min de producción"), s, 0);
+            desc_max = 0;
+            if (b0.bonus) txt(1204, 480, 22, OURO_TXT, 2, "+25%");
+            linha(a, 530, sel == 1, 21, TR("1 barra do Cofre", "1 lingote del Cofre"),
+                  TR("+5% de ouro para sempre", "+5% de oro para siempre"), 0);
+        }
+        txt(916, 628, 17, CINZA, 1, b0.especial ? TR("Aperte X para abrir o baú especial", "Pulsa X para abrir el cofre especial")
+                                                  : TR("Cima/baixo escolhe  |  X abre o baú", "Arriba/abajo elige  |  X abre el cofre"));
+        return;
+    }
+    if (aberto) {
+        spr(S_ICONES + 21, 650, 462, 100, 100, 0xFFFFFFFF);
+        txt(780, 466, 24, 0xFF70E070, 0, TR("Baú aberto hoje!", "¡Cofre abierto hoy!"));
+        duracao((double)jogo_dia_restante(j), n, sizeof n);
+        snprintf(s, sizeof s, TR("Novas missões em %s", "Nuevas misiones en %s"), n);
+        txt_cabe(780, 504, 19, 430, 0xFFFFFFFF, 0, s);
+        int nx = (int)(j->seq % BAU_ESPECIAL_DIA) + 1;
+        if (nx == BAU_ESPECIAL_DIA) snprintf(s, sizeof s, "%s", TR("Amanhã: baú especial!", "¡Mañana: cofre especial!"));
+        else if (nx >= BAU_BONUS_DIA) snprintf(s, sizeof s, TR("Amanhã: dia %d, +25%% de produção", "Mañana: día %d, +25%% de producción"), nx);
+        else snprintf(s, sizeof s, "%s", TR("Volte amanhã para manter a sequência", "Vuelve mañana para mantener la racha"));
+        txt_cabe(780, 534, 18, 430, OURO_TXT, 0, s);
+    } else {
+        int feitas = 0;
+        for (int i = 0; i < NMISSOES; i++) feitas += jogo_missao_feita(j, i);
+        spr(S_ICONES + 21, 650, 462, 100, 100, 0x40FFFFFF);
+        snprintf(s, sizeof s, TR("Cumpra as 3 missões para abrir (%d de 3)", "Cumple las 3 misiones para abrir (%d de 3)"), feitas);
+        txt_cabe(780, 464, 20, 430, 0xFFFFFFFF, 0, s);
+        txt_cabe(780, 496, 18, 430, CINZA, 0, TR("Prêmio: 1 barra do Cofre ou 30 min de produção", "Premio: 1 lingote del Cofre o 30 min de producción"));
+        if (ciclo == BAU_ESPECIAL_DIA) snprintf(s, sizeof s, "%s", TR("Hoje é o dia 7: baú especial!", "¡Hoy es el día 7: cofre especial!"));
+        else if (ciclo >= BAU_BONUS_DIA) snprintf(s, sizeof s, TR("Dia %d da sequência: +25%% de produção", "Día %d de la racha: +25%% de producción"), ciclo);
+        else snprintf(s, sizeof s, "%s", TR("Do 3º dia seguido: +25% de produção", "Desde el 3er día seguido: +25% de producción"));
+        txt_cabe(780, 526, 18, 430, OURO_TXT, 0, s);
+    }
+    txt_cabe(916, 628, 17, 580, CINZA, 1, TR("As missões valem só no dia. Faltar um dia zera a sequência.", "Las misiones valen solo ese día. Faltar un día reinicia la racha."));
+}
+
 static void painel(const App *a)
 {
     const Jogo *j = &a->j;
-    static const char *const abas_pt[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio", "Offline", "Cofre", "Ascensão" };
-    static const char *const abas_es[NABAS] = { "Minería", "Poderes", "Logros", "Prestigio", "Offline", "Cofre", "Ascensión" };
+    static const char *const abas_pt[NABAS] = { "Garimpo", "Poderes", "Conquistas", "Prestígio", "Offline", "Cofre", "Ascensão", "Missões" };
+    static const char *const abas_es[NABAS] = { "Minería", "Poderes", "Logros", "Prestigio", "Offline", "Cofre", "Ascensión", "Misiones" };
     const char *abas[NABAS];
     for (int i = 0; i < NABAS; i++) abas[i] = g_idioma ? abas_es[i] : abas_pt[i];
     if (j->mundo == 1) abas[ABA_GARIMPO] = TR("Cristais", "Cristales");
@@ -1127,8 +1278,16 @@ static void painel(const App *a)
     char s[128], n[32];
     caixa(600, 24, 632, 636, 16, 0xD0160F20);
     for (int i = 0; i < NABAS; i++) {
-        caixa(606 + i * 89, 36, 85, 40, 10, i == a->aba ? (j->mundo && i == ABA_GARIMPO ? (j->mundo == 2 ? 0xFFFF7A3C : 0xFF60E0FF) : 0xFFF5B82E) : 0xFF322442);
-        txt(648 + i * 89, 49, txt_larg(15, abas[i]) <= 79 ? 15 : txt_larg(13, abas[i]) <= 79 ? 13 : 11, i == a->aba ? 0xFF2A1800 : 0xFFD8D0E4, 1, abas[i]);
+        const float tx = 606 + i * 78.0f;   /* 8 abas: 74 de largura, 4 de folga */
+        caixa(tx, 36, 74, 40, 10, i == a->aba ? (j->mundo && i == ABA_GARIMPO ? (j->mundo == 2 ? 0xFFFF7A3C : 0xFF60E0FF) : 0xFFF5B82E) : 0xFF322442);
+        float fpx = 15;   /* a maior letra que cabe na aba */
+        while (fpx > 10 && txt_larg(fpx, abas[i]) > 70) fpx--;
+        txt(tx + 37, 50, fpx, i == a->aba ? 0xFF2A1800 : 0xFFD8D0E4, 1, abas[i]);
+        if (i == ABA_MISSOES && jogo_bau_pronto(j)) {   /* bolinha pulsando: tem baú para abrir */
+            float k = 0.5f + 0.5f * sinf(a->t * 6.0f);
+            caixa(tx + 56, 29, 20, 20, 10, 0xFFFFFFFF);
+            caixa(tx + 59, 32, 14, 14, 7, alfa(0xFFE0302A, 0.6f + 0.4f * k));
+        }
     }
     mundo_atual = j->mundo;
     int n_lin = linhas(a->aba), r = a->rolagem[a->aba], sel = a->sel[a->aba];
@@ -1137,6 +1296,8 @@ static void painel(const App *a)
         cofre(a);
     } else if (a->aba == ABA_ASCENSAO) {
         ascensao(a);
+    } else if (a->aba == ABA_MISSOES) {
+        missoes(a, sel);
     } else if (a->aba == ABA_OFFLINE) {
         offline(a, sel);
     } else if (a->aba != ABA_PRESTIGIO) {

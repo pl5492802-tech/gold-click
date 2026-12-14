@@ -157,7 +157,13 @@ int main(void)
             app_slot_ativar(&app, escolhido, &salvo, existe);
             if (existe) {
                 Retorno volta;
-                if (jogo_retorno(&app.j, hora(), &volta)) app_voltou(&app, &volta);
+                char dbg[160];
+                int64_t agora_h = hora(), visto_h = app.j.visto;
+                int pagou = jogo_retorno(&app.j, agora_h, &volta);
+                snprintf(dbg, sizeof dbg, "gold: offline hora=%lld visto=%lld pagou=%d fora=%.0f ouro=%.0f",
+                         (long long)agora_h, (long long)visto_h, pagou, volta.segundos, volta.ouro);
+                xsdk_log_write(dbg);
+                if (pagou) app_voltou(&app, &volta);
             }
         }
 

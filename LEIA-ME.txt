@@ -138,3 +138,24 @@ Agora sao 48 conquistas, de todos os mundos: ouro, cliques, Cofre, Cristal, Lava
 - TITULO pela quantidade de conquistas (aparece embaixo da lista): Aprendiz, Garimpeiro, Prospector, Mestre Minerador, Barao do Ouro, Lenda Viva, Imortal Dourado.
 - Contadores novos no save: erupcoes, frenesis, retornos offline e aberturas do ranking. Save v12 (saves antigos abrem normalmente e as 15 conquistas antigas continuam).
 - Ajustes: game.c (tabela CONQ, conferir), pontos e recompensas em cada linha da tabela.
+
+
+MISSOES DIARIAS E BAU DIARIO (atualizacao)
+Aba nova "Missoes" (a ultima; aparece uma bolinha vermelha nela quando tem bau para abrir).
+- Todo dia sao 3 missoes, sorteadas entre 5 tipos: clicar 500 vezes, pegar 3 pepitas, acertar 30 criticos,
+  comprar 15 maquinas (de qualquer mundo) e jogar 10 minutos. So conta o que voce faz depois que o dia vira.
+- Cumprir as 3 libera o BAU DIARIO. Na aba, cima/baixo escolhe e X abre. Duas opcoes:
+    30 min de producao ... ouro, cristal e lava das suas maquinas como se tivessem rendido 30 min (100%)
+    1 barra do Cofre ..... +1 barra de ouro (+5% de ouro para sempre)
+  O bau vale so no dia: se o dia virar sem abrir, ele se perde.
+- SEQUENCIA: cada dia com o bau aberto soma 1. Dia 3 em diante (3 a 6): a opcao de producao rende +25% (37,5 min).
+  Dia 7: BAU ESPECIAL, que da as duas coisas juntas (3 barras do Cofre + 2 h de producao). Depois do 7 o ciclo recomeca.
+  Faltou um dia inteiro sem abrir o bau? A sequencia volta ao comeco.
+- O dia vira a meia-noite de Brasilia (UTC-3). Se o seu console virar em outra hora, mude DIA_FUSO em game.h.
+- Protecao de data: usa a mesma "maior hora ja vista" do ganho offline. Voltar o relogio nao da missoes nem bau novos.
+  Adiantar o relogio do console ainda adianta o dia (o jogo e offline, nao tem como conferir a hora real).
+- Quem ainda nao tem maquinas ganha no minimo 500 de ouro na opcao de producao.
+- Save passou para a versao 13 (saves antigos abrem normalmente; as missoes comecam do zero no primeiro dia).
+- Ajustes: game.h (NMISSOES, DIA_FUSO, BAU_MIN, BAU_BONUS_DIA, BAU_ESPECIAL_DIA), game.c (META_MISSAO = metas de cada tipo,
+  jogo_bau_previa = premios), app.c (missoes = tela da aba).
+- Teste da logica no PC: gcc -I. pc/teste_missoes.c game.c -lm -o teste && ./teste

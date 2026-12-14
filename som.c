@@ -41,6 +41,7 @@ static void atender(unsigned ev)
         nota(784, 0.16f, 0.3f, 0); nota(988, 0.16f, 0.3f, 0.1f);
         nota(1175, 0.16f, 0.3f, 0.2f); nota(1568, 0.18f, 0.6f, 0.3f);
     }
+    if (ev & EV_MISSAO) { nota(1047, 0.14f, 0.25f, 0); nota(1397, 0.14f, 0.25f, 0.09f); nota(1760, 0.16f, 0.45f, 0.18f); }
     if (ev & EV_PEPITA_SURGIU) { nota(2093, 0.10f, 0.4f, 0); nota(2637, 0.10f, 0.5f, 0.12f); }
     if (ev & EV_PEPITA)
         for (int i = 0; i < 6; i++) nota(1047.0f + 262.0f * i, 0.13f, 0.3f, 0.05f * i);
