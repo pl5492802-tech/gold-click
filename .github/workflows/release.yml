@@ -26,6 +26,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Corrigir permissao do diretorio Git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - name: Definir proxima versao automaticamente
         id: version
         shell: bash
