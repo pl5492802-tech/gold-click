@@ -1,5 +1,8 @@
 name: Gerar XEX
-on: [push, workflow_dispatch]
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -8,13 +11,18 @@ jobs:
       - name: Instalar pacotes
         run: apt-get update && apt-get install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev curl ca-certificates xz-utils patch python3 cmake ninja-build git
       - uses: actions/checkout@v4
-      - name: Baixar o xsdk
-        run: git clone https://github.com/xenosworks/xsdk.git /opt/xsdk && git -C /opt/xsdk checkout 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+      - name: Configurar endereco do repositorio para o atualizador
+        run: sed -i "s|SEU_USUARIO/SEU_REPOSITORIO|${GITHUB_REPOSITORY}|g" atualizador_config.h
+      - name: Baixar o xsdk e bibliotecas HTTPS
+        run: |
+          git clone --depth 1 https://github.com/xenosworks/xsdk.git /opt/xsdk
+          git clone --depth 1 --branch xenon https://github.com/xenosworks/mbedtls-xenon.git /opt/mbedtls-xenon
+          git clone --depth 1 --branch xenon https://github.com/xenosworks/curl-xenon.git /opt/curl-xenon
       - uses: actions/cache@v4
         id: tc
         with:
           path: /opt/xsdk-gcc
-          key: xsdk-gcc-9e6de98f6b5d737bce0fecd2864edae94bdd2637
+          key: xsdk-gcc-main-${{ runner.os }}
       - name: Compilar o compilador (so na primeira vez)
         if: steps.tc.outputs.cache-hit != 'true'
         run: PREFIX=/opt/xsdk-gcc WORK=/tmp/work bash /opt/xsdk/tools/toolchain/build.sh
@@ -22,9 +30,16 @@ jobs:
         run: make -C /opt/xsdk -j$(nproc) TOOLCHAIN=/opt/xsdk-gcc/bin/powerpc-xsdk-elf- build/libxsdk.a
       - name: Compilar o jogo
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=/opt/xsdk/cmake/xsdk.cmake -DXSDK_TOOLCHAIN=/opt/xsdk-gcc -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=/opt/xsdk/cmake/xsdk.cmake \
+            -DXSDK_TOOLCHAIN=/opt/xsdk-gcc \
+            -DMBEDTLS_XENON_DIR=/opt/mbedtls-xenon \
+            -DCURL_XENON_DIR=/opt/curl-xenon \
+            -DCMAKE_BUILD_TYPE=Release
           cmake --build build
       - uses: actions/upload-artifact@v4
         with:
-          name: Gold-Clicker
-          path: build/default.xex
+          name: Gold-Clicker-atualizador
+          path: |
+            build/default.xex
+            build/cacert.pem

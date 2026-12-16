@@ -1,0 +1,115 @@
+name: Publicar atualizacao automaticamente
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gold-clicker-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - name: Instalar pacotes
+        run: apt-get update && apt-get install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev curl ca-certificates xz-utils patch python3 cmake ninja-build git
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Definir proxima versao automaticamente
+        id: version
+        shell: bash
+        run: |
+          git fetch --tags --force
+          BASE="$(tr -d '\r\n' < VERSION)"
+          LATEST="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
+          if [ -z "$LATEST" ]; then
+            NEXT="$BASE"
+          else
+            CURRENT="${LATEST#v}"
+            NEXT="$(python3 - "$CURRENT" <<'PY'
+          import sys
+          parts = [int(x) for x in sys.argv[1].split('.')]
+          while len(parts) < 3:
+              parts.append(0)
+          parts[2] += 1
+          print('.'.join(map(str, parts[:3])))
+          PY
+          )"
+          fi
+          echo "$NEXT" > VERSION
+          echo "version=$NEXT" >> "$GITHUB_OUTPUT"
+          echo "Versao desta publicacao: $NEXT"
+
+      - name: Configurar endereco do repositorio para o atualizador
+        run: sed -i "s|SEU_USUARIO/SEU_REPOSITORIO|${GITHUB_REPOSITORY}|g" atualizador_config.h
+
+      - name: Baixar o xsdk e bibliotecas HTTPS
+        run: |
+          git clone --depth 1 https://github.com/xenosworks/xsdk.git /opt/xsdk
+          git clone --depth 1 --branch xenon https://github.com/xenosworks/mbedtls-xenon.git /opt/mbedtls-xenon
+          git clone --depth 1 --branch xenon https://github.com/xenosworks/curl-xenon.git /opt/curl-xenon
+
+      - uses: actions/cache@v4
+        id: tc
+        with:
+          path: /opt/xsdk-gcc
+          key: xsdk-gcc-main-${{ runner.os }}
+
+      - name: Compilar o compilador (so na primeira vez)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: PREFIX=/opt/xsdk-gcc WORK=/tmp/work bash /opt/xsdk/tools/toolchain/build.sh
+
+      - name: Compilar o xsdk
+        run: make -C /opt/xsdk -j$(nproc) TOOLCHAIN=/opt/xsdk-gcc/bin/powerpc-xsdk-elf- build/libxsdk.a
+
+      - name: Compilar o jogo
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=/opt/xsdk/cmake/xsdk.cmake \
+            -DXSDK_TOOLCHAIN=/opt/xsdk-gcc \
+            -DMBEDTLS_XENON_DIR=/opt/mbedtls-xenon \
+            -DCURL_XENON_DIR=/opt/curl-xenon \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Criar manifesto da atualizacao
+        env:
+          GH_REPOSITORY: ${{ github.repository }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          exe = pathlib.Path('build/default.xex')
+          if not exe.is_file():
+              raise SystemExit('ERRO: build/default.xex nao foi gerado')
+          manifest = {
+              'version': os.environ['RELEASE_VERSION'],
+              'url': f"https://github.com/{os.environ['GH_REPOSITORY']}/releases/latest/download/default.xex",
+              'size': exe.stat().st_size,
+              'sha256': hashlib.sha256(exe.read_bytes()).hexdigest(),
+          }
+          pathlib.Path('build/update.json').write_text(json.dumps(manifest, indent=2) + '\n')
+          PY
+
+      - name: Publicar release e criar tag automaticamente
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Gold Clicker v${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: |
+            build/default.xex
+            build/cacert.pem
+            build/update.json
