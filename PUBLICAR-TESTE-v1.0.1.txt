@@ -1,0 +1,7 @@
+GOLD CLICKER - GATILHO DE TESTE DE PUBLICACAO
+
+Este arquivo existe apenas para gerar um novo commit na branch principal e disparar o workflow de publicacao automatica.
+
+Com a ultima Release/tag v1.0.0, o workflow deve calcular a proxima versao como 1.0.1, compilar o XEX com essa versao e publicar uma nova Release v1.0.1.
+
+Nao e um arquivo usado pelo jogo. Pode ser removido depois do teste.
