@@ -177,6 +177,21 @@ CONFIGURAR ANTES DO PRIMEIRO BUILD COM ATUALIZADOR
    antes de publicar o repositorio ou distribuir o XEX publicamente, troque/revogue essas chaves e mova o envio
    das pontuacoes para um servidor seu. Nao existe forma de esconder com seguranca uma chave privada dentro
    de um executavel entregue aos jogadores.
-5. Para publicar uma atualizacao, basta enviar as alteracoes do jogo para a branch principal (main ou master). O workflow "Publicar atualizacao automaticamente" compila, aumenta a versao de patch (1.0.0, 1.0.1, 1.0.2...), cria a tag e publica o Release com default.xex, cacert.pem e update.json. Nao crie tags manualmente. Veja PUBLICAR-ATUALIZACOES.txt para o passo a passo.
+5. Para publicar uma atualizacao, aumente VERSION (ex.: 1.0.0 para 1.0.1), faca commit e envie uma tag igual, por exemplo: git tag v1.0.1 && git push origin v1.0.1.
+6. O workflow release.yml cria o Release com default.xex, cacert.pem e update.json. Os consoles verificam esse Release na proxima abertura.
 
 IMPORTANTE: a primeira instalacao desta versao com atualizador ainda precisa ser copiada manualmente para o console, junto com cacert.pem. Depois disso, as futuras versoes podem ser instaladas pelo proprio jogo. O atualizador so substitui default.xex na pasta de onde o jogo foi iniciado; mantenha esse nome/caminho fixo.
+
+
+ATUALIZACAO VISUAL E NUMERACAO DE VERSOES
+---------------------------------------
+A janela de atualizacao usa a arte transparente arte/mapa_atualizacao.png, incorporada ao atlas.bin e registrada em sprites.h. Os numeros exibidos na janela nao estao fixos na imagem: a versao atual vem do arquivo VERSION durante a compilacao e a nova versao vem do campo "version" do update.json publicado no GitHub Releases.
+
+Para publicar, por exemplo, a versao 1.0.5:
+1. Altere o conteudo de VERSION para 1.0.5 (somente o numero).
+2. Envie as alteracoes para o GitHub.
+3. Crie uma tag/release chamada v1.0.5.
+4. O workflow confere se a tag e o arquivo VERSION combinam, compila o XEX e gera o update.json com version=1.0.5.
+5. O jogo instalado exibira sua versao compilada em "VERSAO ATUAL" e a versao do manifesto em "NOVA VERSAO".
+
+Nao altere apenas a tag: atualize VERSION antes de compilar/publicar para que o numero dentro do jogo corresponda ao executavel.

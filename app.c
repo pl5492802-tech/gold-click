@@ -4,6 +4,7 @@
 #include "app.h"
 #include "gfx.h"
 #include "atualizador.h"
+#include "atualizador_config.h"
 
 #define MX 300.0f          /* centro da moeda */
 #define MY 405.0f
@@ -1935,38 +1936,29 @@ static void tela_atualizacao(const App *a)
     if (u == ATU_ERRO_DOWNLOAD && a->update_oculto) return;
     if (u != ATU_DISPONIVEL && u != ATU_BAIXANDO && u != ATU_PRONTO && u != ATU_ERRO_DOWNLOAD) return;
 
-    caixa(250, 150, 780, 420, 24, 0xF0141020);
-    ret(282, 190, 716, 3, 0xFFFFC94A);
+    /* Janela ilustrada em PNG com transparência real. Os números não ficam
+       gravados na arte: são desenhados usando a versão compilada e o manifesto. */
+    spr(S_MAPA_ATUALIZACAO, 140, 18, 1000, 682, 0xFFFFFFFF);
+
     if (u == ATU_DISPONIVEL) {
-        txt(640, 220, 34, 0xFFFFD35A, 1, "NOVA ATUALIZACAO!");
-        txt(640, 292, 23, 0xFFFFFFFF, 1, "Uma nova versao do Gold Clicker esta disponivel.");
-        char linha[80];
-        snprintf(linha, sizeof linha, "Versao nova: %s", atualizador_versao());
-        txt(640, 340, 22, 0xFFFFD35A, 1, linha);
-        caixa(420, 405, 440, 58, 16, 0xFF8B5C16);
-        txt(640, 420, 24, 0xFFFFFFFF, 1, "A  -  ATUALIZAR AGORA");
-        txt(640, 500, 19, 0xFFD3CEDD, 1, "B  -  DEPOIS");
+        char atual[48], nova[48];
+        snprintf(atual, sizeof atual, "v%s", GOLD_CLICKER_VERSION);
+        snprintf(nova, sizeof nova, "v%s", atualizador_versao());
+        txt(426, 270, 36, 0xFFFFFFFF, 1, atual);
+        txt(925, 270, 36, 0xFFFFFF35, 1, nova);
     } else if (u == ATU_BAIXANDO) {
         float p = atualizador_progresso();
         char linha[64];
-        snprintf(linha, sizeof linha, "Baixando atualizacao... %.0f%%", p * 100.0f);
-        txt(640, 252, 30, 0xFFFFD35A, 1, "ATUALIZANDO JOGO");
-        txt(640, 338, 22, 0xFFFFFFFF, 1, linha);
-        caixa(390, 390, 500, 24, 12, 0xFF494253);
-        caixa(394, 394, 492 * p, 16, 8, 0xFF27B45A);
-        txt(640, 470, 18, 0xFFD3CEDD, 1, "Nao desligue o console durante o download.");
+        snprintf(linha, sizeof linha, "BAIXANDO ATUALIZACAO... %.0f%%", p * 100.0f);
+        txt(640, 390, 30, 0xFFFFD35A, 1, linha);
+        caixa(275, 555, 730, 20, 10, 0xFF332719);
+        caixa(280, 559, 720 * p, 12, 6, 0xFF29B85B);
+        txt(640, 600, 18, 0xFFFFFFFF, 1, "Nao desligue o console durante o download.");
     } else if (u == ATU_PRONTO) {
-        txt(640, 220, 34, 0xFF65E58A, 1, "ATUALIZACAO BAIXADA!");
-        txt(640, 300, 23, 0xFFFFFFFF, 1, "A nova versao esta pronta para iniciar.");
-        caixa(420, 390, 440, 66, 16, 0xFF237A3F);
-        txt(640, 407, 27, 0xFFFFFFFF, 1, "A  -  REABRIR JOGO");
-        txt(640, 492, 18, 0xFFD3CEDD, 1, "O jogo sera reiniciado na nova versao.");
+        txt(640, 390, 28, 0xFF65E58A, 1, "ATUALIZACAO BAIXADA! Aperte A para reabrir o jogo.");
     } else {
-        txt(640, 235, 32, 0xFFFF7777, 1, "FALHA NA ATUALIZACAO");
-        txt(640, 318, 22, 0xFFFFFFFF, 1, "Nao foi possivel baixar ou validar o arquivo.");
-        txt(640, 410, 20, 0xFFD3CEDD, 1, "Verifique a internet e tente novamente depois.");
-        caixa(480, 470, 320, 54, 14, 0xFF555064);
-        txt(640, 484, 21, 0xFFFFFFFF, 1, "A / B  -  FECHAR");
+        txt(640, 390, 27, 0xFFFF7777, 1, "FALHA NA ATUALIZACAO");
+        txt(640, 435, 20, 0xFFFFFFFF, 1, "Verifique a internet e tente novamente depois.");
     }
 }
 
