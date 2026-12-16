@@ -195,3 +195,9 @@ Para publicar, por exemplo, a versao 1.0.5:
 5. O jogo instalado exibira sua versao compilada em "VERSAO ATUAL" e a versao do manifesto em "NOVA VERSAO".
 
 Nao altere apenas a tag: atualize VERSION antes de compilar/publicar para que o numero dentro do jogo corresponda ao executavel.
+
+
+MAPA DOS CINCO MUNDOS (arte atualizada)
+- A tela BACK usa a nova arte mapa_fundo.png enviada pelo usuario: Moeda, Cristal, Lava, Aquatico e Celestial.
+- O atlas.bin e sprites.h foram regenerados para incluir a nova arte no XEX.
+- O Celestial aparece como quinto mundo no mapa; a jogabilidade/economia completa desse mundo ainda nao esta implementada nesta base.
