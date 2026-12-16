@@ -4,7 +4,6 @@
 #include "app.h"
 #include "gfx.h"
 #include "atualizador.h"
-#include "atualizador_config.h"
 
 #define MX 300.0f          /* centro da moeda */
 #define MY 405.0f
@@ -190,11 +189,13 @@ static void rocha(float t, float x, float y, float lado, float al)
 }
 
 /* moeda no mundo do ouro, cristal no mundo de cristal, rocha no de lava */
+static void coral_desenhar(float cx, float cy, float escala, uint32_t cor);
 static void icone_mundo(const Jogo *j, float t, float x, float y, float lado, float al);
 
 static void icone_mundo(const Jogo *j, float t, float x, float y, float lado, float al)
 {
-    if (j->mundo == 2 && lado < 60) {   /* brasa pequena: 2 sprites, mais leve para o console */
+    if (j->mundo == 3) coral_desenhar(x + lado*.5f, y + lado*.5f, lado*.82f, tom(0xFF20D8C8, 1, al));
+    else if (j->mundo == 2 && lado < 60) {   /* brasa pequena: 2 sprites, mais leve para o console */
         spr(S_BOLA, x, y, lado, lado, tom(0xC03010, 1, al));
         spr(S_BOLA, x + lado * 0.25f, y + lado * 0.25f, lado * 0.5f, lado * 0.5f, tom(0xFFC040, 1, al));
     } else if (j->mundo == 2) rocha(t, x, y, lado, al);
@@ -332,7 +333,7 @@ static int mundo_atual;   /* copia de a->j.mundo para linhas() */
 
 static int linhas(int aba)
 {
-    return aba == ABA_GARIMPO ? NGER : aba == ABA_PODERES ? (mundo_atual == 2 ? NPODL : mundo_atual ? NPODC : NPOD) : aba == ABA_CONQUISTAS ? NCONQ : aba == ABA_OFFLINE || aba == ABA_MISSOES ? 2 : 1;
+    return aba == ABA_GARIMPO ? NGER : aba == ABA_PODERES ? (mundo_atual == 2 ? NPODL : mundo_atual == 3 ? NPODW : mundo_atual ? NPODC : NPOD) : aba == ABA_CONQUISTAS ? NCONQ : aba == ABA_OFFLINE || aba == ABA_MISSOES ? 2 : 1;
 }
 
 static void mover(App *a, int d)
@@ -468,8 +469,8 @@ static void abertura(App *a, unsigned novo, float dt)
 static void mapa_passo(App *a, unsigned novo, float dt)
 {
     if (novo & (C_B | C_BACK | C_START)) { a->mapa = 0; return; }
-    if (novo & (C_ESQ | C_CIMA | C_LB)) a->mapa_sel = (a->mapa_sel + 2) % 3;
-    if (novo & (C_DIR | C_BAIXO | C_RB)) a->mapa_sel = (a->mapa_sel + 1) % 3;
+    if (novo & (C_ESQ | C_CIMA | C_LB)) a->mapa_sel = (a->mapa_sel + 3) % 4;
+    if (novo & (C_DIR | C_BAIXO | C_RB)) a->mapa_sel = (a->mapa_sel + 1) % 4;
     if (novo & C_A) {
         int m = a->mapa_sel;
         if (!jogo_mundo_aberto(&a->j, m)) {
@@ -482,7 +483,8 @@ static void mapa_passo(App *a, unsigned novo, float dt)
             if (mudou) {
                 a->gravar = 1;
                 memset(a->part, 0, sizeof a->part);
-                if (m == 2) avisar(a, TR("MUNDO DE LAVA", "MUNDO DE LAVA"), TR("Cada máquina de lava dá +2% de cristal", "Cada máquina de lava da +2% de cristal"));
+                if (m == 3) avisar(a, TR("MUNDO AQUÁTICO", "MUNDO ACUÁTICO"), TR("Clique nos corais para produzir corais", "Haz clic en los corales para producir corales"));
+                else if (m == 2) avisar(a, TR("MUNDO DA LAVA", "MUNDO DE LAVA"), TR("Cada máquina de lava dá +2% de cristal", "Cada máquina de lava da +2% de cristal"));
                 else if (m == 1) avisar(a, TR("MUNDO DE CRISTAL", "MUNDO DE CRISTAL"), TR("Cada máquina de cristal dá +2% de ouro", "Cada máquina de cristal da +2% de oro"));
                 else avisar(a, TR("MUNDO DO OURO", "MUNDO DEL ORO"), TR("De volta à mina de ouro", "De vuelta a la mina de oro"));
             }
@@ -633,10 +635,11 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
         if (a->aba == ABA_GARIMPO) {
             jogo_comprar_lote(&a->j, a->j.mundo, a->sel[ABA_GARIMPO], QTD_N[a->qtd]);
         }
-        if (a->aba == ABA_PODERES && a->sel[ABA_PODERES] >= (a->j.mundo == 2 ? NPODL : a->j.mundo ? NPODC : NPOD)) a->sel[ABA_PODERES] = a->rolagem[ABA_PODERES] = 0;
+        if (a->aba == ABA_PODERES && a->sel[ABA_PODERES] >= (a->j.mundo == 3 ? NPODW : a->j.mundo == 2 ? NPODL : a->j.mundo ? NPODC : NPOD)) a->sel[ABA_PODERES] = a->rolagem[ABA_PODERES] = 0;
         if (a->aba == ABA_PODERES) {
-            if (a->j.mundo == 2) jogo_comprar_podl(&a->j, a->sel[ABA_PODERES]);
-            else if (a->j.mundo) jogo_comprar_podc(&a->j, a->sel[ABA_PODERES]);
+            if (a->j.mundo == 3) jogo_comprar_podw(&a->j, a->sel[ABA_PODERES]);
+            else if (a->j.mundo == 2) jogo_comprar_podl(&a->j, a->sel[ABA_PODERES]);
+            else if (a->j.mundo == 1) jogo_comprar_podc(&a->j, a->sel[ABA_PODERES]);
             else jogo_comprar_poder(&a->j, a->sel[ABA_PODERES]);
         }
         if (a->aba == ABA_OFFLINE && jogo_comprar_afk(&a->j, a->sel[ABA_OFFLINE] ? 1 : 0)) {
@@ -708,7 +711,7 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
         case PR_OURO: case PR_TESOURO:
             formatar(a->j.ultima_pepita, n, sizeof n);
             snprintf(s, sizeof s, TR("Você ganhou %s de %s", "Ganaste %s de %s"), n,
-                     a->j.mundo == 2 ? "lava" : a->j.mundo == 1 ? "cristal" : TR("ouro", "oro"));
+                     a->j.mundo == 3 ? TR("corais", "corales") : a->j.mundo == 2 ? "lava" : a->j.mundo == 1 ? "cristal" : TR("ouro", "oro"));
             avisar(a, a->j.premio == PR_TESOURO ? (a->j.mundo ? TR("GEODO x10!", "¡GEODA x10!") : TR("TESOURO x10!", "¡TESORO x10!")) : TR("PEPITA!", "¡PEPITA!"), s);
             break;
         case PR_RESSONANCIA: avisar(a, TR("RESSONÂNCIA!", "¡RESONANCIA!"), TR("Produção de cristal x15 por 20 segundos", "Producción de cristal x15 por 20 segundos")); break;
@@ -846,13 +849,27 @@ static void fundo(const App *a)
         uint32_t r = (uint32_t)(40 - 24 * k), g = (uint32_t)(24 - 14 * k), b = (uint32_t)(52 - 30 * k);
         if (a->j.mundo == 1) { r = (uint32_t)(14 - 8 * k); g = (uint32_t)(36 - 20 * k); b = (uint32_t)(62 - 34 * k); }
         if (a->j.mundo == 2) { r = (uint32_t)(64 - 40 * k); g = (uint32_t)(20 - 12 * k); b = (uint32_t)(14 - 9 * k); }
+        if (a->j.mundo == 3) { r = (uint32_t)(5 - 3*k); g = (uint32_t)(65 - 30*k); b = (uint32_t)(105 - 35*k); }
         ret(-80, i * 40.0f - (i == 0 ? 60 : 0), 1440, i == 0 ? 101 : i == 17 ? 100 : 41, 0xFF000000 | r << 16 | g << 8 | b);
     }
     for (int i = 0; i < 26; i++) {           /* pó de ouro subindo */
         float y = 760 - fmodf(a->t * (14 + i % 7 * 6) + i * 131, 800);
         float x = (float)((i * 193) % 1280) + sinf(a->t * 0.7f + i) * 18;
         float s = 3.0f + i % 4 * 2;
-        spr(S_BOLA, x, y, s, s, a->j.mundo == 2 ? 0x70FF6020 : a->j.mundo ? 0x5080E8FF : 0x40FFD860);
+        spr(S_BOLA, x, y, s, s, a->j.mundo == 3 ? 0x9060EFFF : a->j.mundo == 2 ? 0x70FF6020 : a->j.mundo ? 0x5080E8FF : 0x40FFD860);
+    }
+    if (a->j.mundo == 3) {
+        for (int i=0;i<12;i++) {
+            float x=(float)(i*119+22), sway=sinf(a->t*1.4f+i)*12;
+            risco(x,720,x+sway,600,7,0xFF087D72);
+            risco(x+sway,650,x+sway-18,630,5,0xFF12A58F);
+            risco(x+sway,670,x+sway+18,645,5,0xFF12A58F);
+        }
+        for (int i=0;i<20;i++) {
+            float y=720-fmodf(a->t*(18+i%4*8)+i*47,760);
+            float x=(float)((i*173)%1240)+sinf(a->t+i)*10;
+            caixa(x,y,5+i%3*2,5+i%3*2,8,0x806CEBFF);
+        }
     }
     fogo_fundo(a);
 }
@@ -864,29 +881,30 @@ static void lado_moeda(const App *a)
     float tx = a->tremor > 0 ? sinf(a->t * 90) * 7 * a->tremor : 0;
     int frenesi = j->frenesi > 0;
 
-    int cr = j->mundo == 1, lv = j->mundo == 2;
-    spr(S_BRILHO, MX - 280, MY - 280, 560, 560, frenesi ? 0x80FF6A20 : lv ? 0x60FF4010 : cr ? 0x5040C8FF : 0x50FFB428);
-    spr_rot(S_RAIOS, MX, MY, 520, a->t * 0.18f, frenesi ? 0x60FFB040 : lv ? 0x30FF6020 : cr ? 0x2C80E8FF : 0x2CFFD860);
-    spr_rot(S_RAIOS, MX, MY, 430, -a->t * 0.27f, lv ? 0x20FFA040 : cr ? 0x1CB0F8FF : 0x1CFFF0B0);
+    int cr = j->mundo == 1, lv = j->mundo == 2, aq = j->mundo == 3;
+    spr(S_BRILHO, MX - 280, MY - 280, 560, 560, frenesi ? 0x80FF6A20 : aq ? 0x6060EFFF : lv ? 0x60FF4010 : cr ? 0x5040C8FF : 0x50FFB428);
+    spr_rot(S_RAIOS, MX, MY, 520, a->t * 0.18f, frenesi ? 0x60FFB040 : aq ? 0x3080F8FF : lv ? 0x30FF6020 : cr ? 0x2C80E8FF : 0x2CFFD860);
+    spr_rot(S_RAIOS, MX, MY, 430, -a->t * 0.27f, aq ? 0x2080EFFF : lv ? 0x20FFA040 : cr ? 0x1CB0F8FF : 0x1CFFF0B0);
 
-    sombra(MX, 28, 24, 0xFFFFE590, 1, "GOLD CLICKER");
-    double ps = lv ? jogo_lava_por_segundo(j) : cr ? jogo_cristal_por_segundo(j) : jogo_por_segundo(j);
-    formatar(floor(lv ? j->magma : cr ? j->cristal : j->ouro), n, sizeof n);
+    sombra(MX, 28, 24, aq ? 0xFF8CFFFF : 0xFFFFE590, 1, aq ? "CORAL CLICKER" : "GOLD CLICKER");
+    double ps = aq ? jogo_aqua_por_segundo(j) : lv ? jogo_lava_por_segundo(j) : cr ? jogo_cristal_por_segundo(j) : jogo_por_segundo(j);
+    formatar(floor(aq ? j->corais : lv ? j->magma : cr ? j->cristal : j->ouro), n, sizeof n);
     float px = 60;
     while (txt_larg(px, n) > 520) px -= 4;
-    sombra(MX, 64, px, lv ? LAVA_TXT : cr ? CRISTAL_TXT : OURO_TXT, 1, n);
+    sombra(MX, 64, px, aq ? 0xFF52E7E0 : lv ? LAVA_TXT : cr ? CRISTAL_TXT : OURO_TXT, 1, n);
     formatar(ps, n, sizeof n);
     if (ps > 0 && ps < 10) {
         snprintf(n, sizeof n, "%.1f", ps);
         for (char *c = n; *c; c++) if (*c == '.') *c = ',';
     }
-    if (lv) snprintf(s, sizeof s, TR("de lava  |  %s por segundo", "de lava  |  %s por segundo"), n);
+    if (aq) snprintf(s, sizeof s, TR("de corais  |  %s por segundo", "de corales  |  %s por segundo"), n);
+    else if (lv) snprintf(s, sizeof s, TR("de lava  |  %s por segundo", "de lava  |  %s por segundo"), n);
     else if (cr) snprintf(s, sizeof s, TR("de cristal  |  %s por segundo", "de cristal  |  %s por segundo"), n);
     else snprintf(s, sizeof s, TR("de ouro  |  %s por segundo", "de oro  |  %s por segundo"), n);
     sombra(MX, 134, 20, CINZA, 1, s);
-    formatar(lv ? jogo_lava_por_clique(j) : cr ? jogo_cristal_por_clique(j) : jogo_por_clique(j), n, sizeof n);
+    formatar(aq ? jogo_aqua_por_clique(j) : lv ? jogo_lava_por_clique(j) : cr ? jogo_cristal_por_clique(j) : jogo_por_clique(j), n, sizeof n);
     snprintf(s, sizeof s, TR("+%s por clique", "+%s por clic"), n);
-    sombra(MX, 160, 20, lv ? 0xFFFFC090 : cr ? 0xFFB8F6FF : 0xFFFFE590, 1, s);
+    sombra(MX, 160, 20, aq ? 0xFF8CFFFF : lv ? 0xFFFFC090 : cr ? 0xFFB8F6FF : 0xFFFFE590, 1, s);
     if (lv) {          /* barra da erupcao */
         caixa(150, 190, 300, 16, 8, 0xB0000000);
         if (j->calor > 0.02f) caixa(152, 192, 296 * j->calor, 12, 6, j->calor > 0.8f && fmodf(a->t, 0.3f) < 0.15f ? 0xFFFFE060 : 0xFFFF6A20);
@@ -906,12 +924,12 @@ static void lado_moeda(const App *a)
     for (int i = 0; i < NFLUT; i++) {
         const Flut *f = &a->flut[i];
         if (f->vida <= 0) continue;
-        sombra(f->x, f->y, f->crit ? 46 : 28, alfa(f->crit ? (cr ? 0xFF60E0FF : lv ? 0xFFFFE060 : 0xFFFF8A30) : 0xFFFFFFFF, f->vida * 2), 1, f->s);
+        sombra(f->x, f->y, f->crit ? 46 : 28, alfa(f->crit ? (aq ? 0xFF65F5E8 : cr ? 0xFF60E0FF : lv ? 0xFFFFE060 : 0xFFFF8A30) : 0xFFFFFFFF, f->vida * 2), 1, f->s);
     }
 
     caixa(110, 604, 380, 22, 11, 0xB0000000);
     if (j->combo > 0.02f)
-        caixa(113, 607, 374 * j->combo, 16, 8, j->combo > 0.85f ? (cr ? 0xFF40A0FF : 0xFFFF6A30) : (cr ? 0xFF60E0FF : lv ? 0xFFFF8A3C : 0xFFF5B82E));
+        caixa(113, 607, 374 * j->combo, 16, 8, j->combo > 0.85f ? (aq ? 0xFF20D8C8 : cr ? 0xFF40A0FF : 0xFFFF6A30) : (aq ? 0xFF20D8C8 : cr ? 0xFF60E0FF : lv ? 0xFFFF8A3C : 0xFFF5B82E));
     snprintf(s, sizeof s, "COMBO x%.1f", jogo_mult_combo(j));
     sombra(MX, 580, 18, 0xFFFFFFFF, 1, s);
     if (frenesi) {
@@ -967,11 +985,11 @@ static void preco_lote(const App *a, float y, int mundo, int i)
     const Jogo *j = &a->j;
     double c;
     int q = jogo_lote(j, mundo, i, QTD_N[a->qtd], &c);
-    if (!q) c = mundo == 2 ? jogo_custo_gerl(j, i) : mundo == 1 ? jogo_custo_gerc(j, i) : jogo_custo_gerador(j, i);
-    preco(y + 9, c, q > 0, mundo);
+    if (!q) c = mundo == 3 ? jogo_custo_gerw(j, i) : mundo == 2 ? jogo_custo_gerl(j, i) : mundo == 1 ? jogo_custo_gerc(j, i) : jogo_custo_gerador(j, i);
+    preco(y + 9, c, q > 0, mundo == 3 ? 1 : mundo);
     if (a->qtd && q > 0) {
         char o[16], s[16];
-        snprintf(o, sizeof o, "x%d", mundo == 2 ? j->gerl[i] : mundo == 1 ? j->gerc[i] : j->ger[i]);
+        snprintf(o, sizeof o, "x%d", mundo == 3 ? j->gerw[i] : mundo == 2 ? j->gerl[i] : mundo == 1 ? j->gerc[i] : j->ger[i]);
         snprintf(s, sizeof s, "+%d", q);
         txt(1204 - txt_larg(20, o) - 14, y + 38, 20, 0xFF70E070, 2, s);
     }
@@ -1294,6 +1312,7 @@ static void painel(const App *a)
     for (int i = 0; i < NABAS; i++) abas[i] = g_idioma ? abas_es[i] : abas_pt[i];
     if (j->mundo == 1) abas[ABA_GARIMPO] = TR("Cristais", "Cristales");
     if (j->mundo == 2) abas[ABA_GARIMPO] = TR("Lava", "Lava");
+    if (j->mundo == 3) abas[ABA_GARIMPO] = TR("Corais", "Corales");
     char s[128], n[32];
     caixa(600, 24, 632, 636, 16, 0xD0160F20);
     for (int i = 0; i < NABAS; i++) {
@@ -1323,7 +1342,16 @@ static void painel(const App *a)
         for (int k = 0; k < VISIVEIS && r + k < n_lin; k++) {
             int i = r + k;
             float y = 88 + k * 76.0f;
-            if (a->aba == ABA_GARIMPO && j->mundo == 2) {
+            if (a->aba == ABA_GARIMPO && j->mundo == 3) {
+                int oculto = i > 0 && !j->gerw[i - 1] && !j->gerw[i] && j->corais_total < GERW[i].custo * 0.5;
+                formatar(GERW[i].producao, n, sizeof n);
+                snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERW[i]));
+                if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
+                linha(a, y, i == sel, 48 + i, oculto ? "???" : NOME(GERW[i]), oculto ? TR("Explore o oceano", "Explora el océano") : s, oculto);
+                snprintf(s, sizeof s, "x%d", j->gerw[i]);
+                txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
+                preco_lote(a, y, 3, i);
+            } else if (a->aba == ABA_GARIMPO && j->mundo == 2) {
                 int oculto = i > 0 && !j->gerl[i - 1] && !j->gerl[i] && jogo_magma_run(j) < GERL[i].custo * 0.5;
                 formatar(GERL[i].producao, n, sizeof n);
                 if (GERL[i].producao < 1) snprintf(n, sizeof n, "0,2");
@@ -1435,74 +1463,84 @@ static void painel(const App *a)
 /* mapa dos mundos: pergaminho com as medalhas; mundo trancado fica escuro com "???" e uma mensagem explica como abrir */
 static void tela_mapa(const App *a)
 {
-    static const float CX[3] = { 343, 837, 1340 };     /* medidas na arte original (1672 x 941) */
+    static const float CX[4] = { 230, 635, 1040, 1445 };
     static const float PX[3] = { 150, 656, 1164 };
-    static const int ICO[2][3] = { { S_MAPA_OURO, S_MAPA_CRISTAL_X, S_MAPA_LAVA_X }, { S_MAPA_OURO, S_MAPA_CRISTAL, S_MAPA_LAVA } };
-    static const int PLA[2][3] = { { S_MAPA_PLACA1, S_MAPA_PLACA2_X, S_MAPA_PLACA3_X }, { S_MAPA_PLACA1, S_MAPA_PLACA2, S_MAPA_PLACA3 } };
-    static const uint32_t BRI[3] = { 0xFFFFC040, 0xFFA878FF, 0xFFFF6A20 };
-    const float S = 1280.0f / 1672.0f, K = S / 0.70f;  /* as artes ficam guardadas a 70% */
+    static const int ICO[2][3] = {
+        { S_MAPA_OURO, S_MAPA_CRISTAL_X, S_MAPA_LAVA_X },
+        { S_MAPA_OURO, S_MAPA_CRISTAL, S_MAPA_LAVA }
+    };
+    static const int PLA[2][3] = {
+        { S_MAPA_PLACA1, S_MAPA_PLACA2_X, S_MAPA_PLACA3_X },
+        { S_MAPA_PLACA1, S_MAPA_PLACA2, S_MAPA_PLACA3 }
+    };
+    static const uint32_t BRI[4] = { 0xFFFFC040, 0xFFA878FF, 0xFFFF6A20, 0xFF35DFF5 };
+    const float S = 1280.0f / 1672.0f, K = S / 0.70f;
     const Jogo *j = &a->j;
     char l1[96], l2[160], n1[32], n2[32];
-
     spr(S_MAPA_FUNDO, 0, 0, 1280, 720, 0xFFFFFFFF);
     txt(642, 52, 34, 0x70FFE8B0, 1, TR("MAPA DOS MUNDOS", "MAPA DE MUNDOS"));
     txt(640, 50, 34, 0xFF3A1E08, 1, TR("MAPA DOS MUNDOS", "MAPA DE MUNDOS"));
-
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         int livre = jogo_mundo_aberto(j, i), sel = i == a->mapa_sel;
         float pulso = 0.5f + 0.5f * sinf(a->t * 4);
-        const Sprite *si = &SPR[ICO[livre][i]];
-        float w = si->w * K, h = si->h * K, cx = CX[i] * S, cy = 456 * S;
+        float cx = CX[i] * S, cy = 450 * S;
         float esc = sel ? 1.06f + 0.02f * pulso : 1.0f;
         float flut = sel ? -4 * sinf(a->t * 3) : 0;
         float treme = sel && a->mapa_neg > 0 ? sinf(a->t * 70) * 8 * a->mapa_neg / 0.4f : 0;
-        uint32_t tinta = sel ? 0xFFFFFFFF : 0xFFC4C4C4;
+        uint32_t tinta = livre ? (sel ? 0xFFFFFFFF : 0xFFC4C4C4) : 0xFF555A62;
         if (sel && a->mapa_neg > 0) tinta = 0xFFFF9090;
-        if (sel) {                                    /* brilho atras da medalha escolhida */
-            float g = w * 1.5f;
-            spr(S_BRILHO, cx - g / 2, cy - g / 2 + flut, g, g, alfa(livre ? BRI[i] : 0xFFFFFFFF, livre ? 0.55f + 0.3f * pulso : 0.22f));
+        if (sel) {
+            float g = 170;
+            spr(S_BRILHO, cx-g/2, cy-g/2+flut, g, g, alfa(BRI[i], livre ? 0.55f+0.3f*pulso : 0.12f));
         }
-        spr(ICO[livre][i], cx - w * esc / 2 + treme, cy - h * esc / 2 + flut, w * esc, h * esc, tinta);
-        const Sprite *sp = &SPR[PLA[livre][i]];
-        spr(PLA[livre][i], PX[i] * S + treme * 0.5f, 590 * S, sp->w * K, sp->h * K, sel ? 0xFFFFFFFF : 0xFFC4C4C4);
-    }
-
-    /* mensagem do mundo escolhido */
-    int m = a->mapa_sel, livre = jogo_mundo_aberto(j, m);
-    uint32_t cor1 = 0xFFFFD23C;
-    if (livre) {
-        static const char *const pt[3] = { "MUNDO 1 - OURO", "MUNDO 2 - CRISTAL", "MUNDO 3 - LAVA" };
-        static const char *const es[3] = { "MUNDO 1 - ORO", "MUNDO 2 - CRISTAL", "MUNDO 3 - LAVA" };
-        snprintf(l1, sizeof l1, "%s", TR(pt[m], es[m]));
-        snprintf(l2, sizeof l2, "%s", m == j->mundo ? TR("Você está aqui", "Estás aquí") : TR("Aperte A para ir até este mundo", "Pulsa A para ir a este mundo"));
-    } else {
-        cor1 = 0xFFFF8A70;
-        snprintf(l1, sizeof l1, TR("MUNDO %d TRANCADO", "MUNDO %d CERRADO"), m + 1);
-        if (m == 1) {
-            unsigned tem = j->prestigios > PRESTIGIOS_COFRE ? PRESTIGIOS_COFRE : j->prestigios;
-            snprintf(l2, sizeof l2, TR("Faça %d prestígios para liberar  (%u/%d)", "Haz %d prestigios para desbloquear  (%u/%d)"),
-                     PRESTIGIOS_COFRE, tem, PRESTIGIOS_COFRE);
-        } else if (!jogo_cristal_aberto(j)) {
-            snprintf(l2, sizeof l2, "%s", TR("Libere o Mundo 2 primeiro", "Desbloquea primero el Mundo 2"));
+        if (i < 3) {
+            const Sprite *si = &SPR[ICO[livre][i]];
+            float w = si->w * K, h = si->h * K;
+            spr(ICO[livre][i], cx-w*esc/2+treme, cy-h*esc/2+flut, w*esc, h*esc, tinta);
+            const Sprite *sp = &SPR[PLA[livre][i]];
+            spr(PLA[livre][i], (PX[i] * S) - 75 + treme*.5f, 570*S, sp->w*K, sp->h*K, livre ? (sel?0xFFFFFFFF:0xFFC4C4C4) : 0xFF777777);
         } else {
-            formatar(jogo_cristal_run(j), n1, sizeof n1);
-            formatar(LAVA_ABRE, n2, sizeof n2);
-            snprintf(l2, sizeof l2, TR("Junte %s de cristal no total para liberar  (%s)", "Reúne %s de cristal en total para desbloquear  (%s)"), n2, n1);
+            /* Emblema aquático desenhado no próprio jogo, sem depender de arte externa. */
+            caixa(cx-76*esc, cy-76*esc+flut, 152*esc, 152*esc, 76*esc,
+                  livre ? 0xFF087FA8 : 0xFF102A36);
+            caixa(cx-66*esc, cy-66*esc+flut, 132*esc, 132*esc, 66*esc,
+                  livre ? 0xFF10B9D2 : 0xFF183D4A);
+            coral_desenhar(cx, cy+14+flut, 86*esc, livre ? 0xFFFF65B8 : 0xFF344B55);
+            if (!livre) txt(cx, cy-18+flut, 70, 0xFF9AAAB0, 1, "?");
+            caixa(cx-90, 570*S, 180, 56, 12, 0xE0182830);
+            caixa(cx-86, 574*S, 172, 48, 10, livre ? 0xFF075C77 : 0xFF202B31);
+            txt(cx, 578*S, 19, livre ? 0xFFFFFFFF : 0xFF89949A, 1, livre ? "MUNDO" : "????");
+            txt(cx, 600*S, 20, livre ? 0xFF67EFFF : 0xFF89949A, 1, livre ? "AQUÁTICO" : "????");
         }
     }
-    caixa(170, 546, 940, 66, 18, 0xE02A1808);
-    caixa(174, 550, 932, 58, 15, 0xFF3A2410);
-    txt(640, 553, 25, cor1, 1, l1);
-    txt(640, 582, 19, 0xFFF4E8D0, 1, l2);
-
-    caixa(300, 622, 680, 40, 14, 0xD02A1808);
-    float x = 322;
-    botao(x, 628, "< >", 0xFF6A6478, TR("Escolher", "Elegir"), &x);
-    botao(x, 628, "A", 0xFF3C9A3C, TR("Ir para o mundo", "Ir al mundo"), &x);
-    botao(x, 628, "B", 0xFF6A6478, TR("Fechar", "Cerrar"), &x);
+    int m=a->mapa_sel, livre=jogo_mundo_aberto(j,m);
+    uint32_t cor1=0xFFFFD23C;
+    if (livre) {
+        static const char *const pt[4]={"MUNDO 1 - MOEDA","MUNDO 2 - CRYSTAL","MUNDO 3 - LAVA","MUNDO 4 - AQUÁTICO"};
+        static const char *const es[4]={"MUNDO 1 - MONEDA","MUNDO 2 - CRISTAL","MUNDO 3 - LAVA","MUNDO 4 - ACUÁTICO"};
+        snprintf(l1,sizeof l1,"%s",TR(pt[m],es[m]));
+        snprintf(l2,sizeof l2,"%s",m==j->mundo?TR("Você está aqui","Estás aquí"):TR("Aperte A para ir até este mundo","Pulsa A para ir a este mundo"));
+    } else {
+        cor1=0xFFFF8A70;
+        snprintf(l1,sizeof l1,TR("MUNDO %d TRANCADO","MUNDO %d CERRADO"),m+1);
+        if(m==1) {
+            unsigned tem=j->prestigios>PRESTIGIOS_COFRE?PRESTIGIOS_COFRE:j->prestigios;
+            snprintf(l2,sizeof l2,TR("Faça %d prestígios para liberar (%u/%d)","Haz %d prestigios para desbloquear (%u/%d)"),PRESTIGIOS_COFRE,tem,PRESTIGIOS_COFRE);
+        } else if(m==2) {
+            formatar(LAVA_ABRE,n2,sizeof n2); formatar(jogo_cristal_run(j),n1,sizeof n1);
+            snprintf(l2,sizeof l2,TR("Junte %s de cristal no total (%s)","Reúne %s de cristal en total (%s)"),n2,n1);
+        } else if(m==3) {
+            formatar(AQUA_ABRE,n2,sizeof n2); formatar(j->magma_total,n1,sizeof n1);
+            snprintf(l2,sizeof l2,TR("Libere a Lava e alcance %s de lava total (%s)","Desbloquea Lava y alcanza %s de lava total (%s)"),n2,n1);
+        } else snprintf(l2,sizeof l2,"%s",TR("Libere o mundo anterior primeiro","Desbloquea primero el mundo anterior"));
+    }
+    caixa(170,546,940,66,18,0xE02A1808); caixa(174,550,932,58,15,0xFF3A2410);
+    txt(640,553,25,cor1,1,l1); txt(640,582,19,0xFFF4E8D0,1,l2);
+    caixa(300,622,680,40,14,0xD02A1808);
+    txt(430,630,18,0xFFFFFFFF,1,TR("LB / RB: escolher mundo","LB / RB: elegir mundo"));
+    txt(850,630,18,0xFFFFFFFF,1,TR("A: entrar   B: voltar","A: entrar   B: volver"));
 }
 
-/* texto branco com contorno escuro, como na arte do menu de pausa */
 static void txt_contorno(float x, float y, float px, uint32_t cor, int al, const char *s)
 {
     static const float D[5][2] = { { -2, 0 }, { 2, 0 }, { 0, -2 }, { 0, 2 }, { 1.5f, 3 } };
@@ -1600,6 +1638,18 @@ static void risco(float x0, float y0, float x1, float y1, float esp, uint32_t co
 }
 
 /* rachaduras que crescem do centro conforme k vai de 0 a 1 */
+
+static void coral_desenhar(float cx, float cy, float escala, uint32_t cor)
+{
+    float b = escala;
+    risco(cx, cy + b*.36f, cx, cy - b*.10f, b*.16f, cor);
+    risco(cx, cy + b*.10f, cx - b*.30f, cy - b*.22f, b*.13f, cor);
+    risco(cx, cy + b*.02f, cx + b*.29f, cy - b*.25f, b*.13f, cor);
+    risco(cx - b*.18f, cy - b*.13f, cx - b*.18f, cy - b*.38f, b*.11f, cor);
+    risco(cx + b*.18f, cy - b*.14f, cx + b*.18f, cy - b*.40f, b*.11f, cor);
+    caixa(cx-b*.08f, cy+b*.22f, b*.16f, b*.16f, b*.06f, cor);
+}
+
 static void rachaduras(float cx, float cy, float raio, float k)
 {
     for (int r = 0; r < 7; r++) {
@@ -1715,8 +1765,8 @@ static void tela_creditos(const App *a)
 static int mundo_mais_evoluido(const Jogo *j)
 {
     int m = 0;
-    for (int i = 1; i < 3; i++) if (jogo_mundo_aberto(j, i)) m = i;
-    return m;
+    for (int i = 1; i < 4; i++) if (jogo_mundo_aberto(j, i)) m = i;
+    return m > 2 ? 2 : m; /* a arte antiga dos saves tem tres barras */
 }
 
 static void tela_saves(const App *a)
@@ -1936,29 +1986,38 @@ static void tela_atualizacao(const App *a)
     if (u == ATU_ERRO_DOWNLOAD && a->update_oculto) return;
     if (u != ATU_DISPONIVEL && u != ATU_BAIXANDO && u != ATU_PRONTO && u != ATU_ERRO_DOWNLOAD) return;
 
-    /* Janela ilustrada em PNG com transparência real. Os números não ficam
-       gravados na arte: são desenhados usando a versão compilada e o manifesto. */
-    spr(S_MAPA_ATUALIZACAO, 140, 18, 1000, 682, 0xFFFFFFFF);
-
+    caixa(250, 150, 780, 420, 24, 0xF0141020);
+    ret(282, 190, 716, 3, 0xFFFFC94A);
     if (u == ATU_DISPONIVEL) {
-        char atual[48], nova[48];
-        snprintf(atual, sizeof atual, "v%s", GOLD_CLICKER_VERSION);
-        snprintf(nova, sizeof nova, "v%s", atualizador_versao());
-        txt(426, 270, 36, 0xFFFFFFFF, 1, atual);
-        txt(925, 270, 36, 0xFFFFFF35, 1, nova);
+        txt(640, 220, 34, 0xFFFFD35A, 1, "NOVA ATUALIZACAO!");
+        txt(640, 292, 23, 0xFFFFFFFF, 1, "Uma nova versao do Gold Clicker esta disponivel.");
+        char linha[80];
+        snprintf(linha, sizeof linha, "Versao nova: %s", atualizador_versao());
+        txt(640, 340, 22, 0xFFFFD35A, 1, linha);
+        caixa(420, 405, 440, 58, 16, 0xFF8B5C16);
+        txt(640, 420, 24, 0xFFFFFFFF, 1, "A  -  ATUALIZAR AGORA");
+        txt(640, 500, 19, 0xFFD3CEDD, 1, "B  -  DEPOIS");
     } else if (u == ATU_BAIXANDO) {
         float p = atualizador_progresso();
         char linha[64];
-        snprintf(linha, sizeof linha, "BAIXANDO ATUALIZACAO... %.0f%%", p * 100.0f);
-        txt(640, 390, 30, 0xFFFFD35A, 1, linha);
-        caixa(275, 555, 730, 20, 10, 0xFF332719);
-        caixa(280, 559, 720 * p, 12, 6, 0xFF29B85B);
-        txt(640, 600, 18, 0xFFFFFFFF, 1, "Nao desligue o console durante o download.");
+        snprintf(linha, sizeof linha, "Baixando atualizacao... %.0f%%", p * 100.0f);
+        txt(640, 252, 30, 0xFFFFD35A, 1, "ATUALIZANDO JOGO");
+        txt(640, 338, 22, 0xFFFFFFFF, 1, linha);
+        caixa(390, 390, 500, 24, 12, 0xFF494253);
+        caixa(394, 394, 492 * p, 16, 8, 0xFF27B45A);
+        txt(640, 470, 18, 0xFFD3CEDD, 1, "Nao desligue o console durante o download.");
     } else if (u == ATU_PRONTO) {
-        txt(640, 390, 28, 0xFF65E58A, 1, "ATUALIZACAO BAIXADA! Aperte A para reabrir o jogo.");
+        txt(640, 220, 34, 0xFF65E58A, 1, "ATUALIZACAO BAIXADA!");
+        txt(640, 300, 23, 0xFFFFFFFF, 1, "A nova versao esta pronta para iniciar.");
+        caixa(420, 390, 440, 66, 16, 0xFF237A3F);
+        txt(640, 407, 27, 0xFFFFFFFF, 1, "A  -  REABRIR JOGO");
+        txt(640, 492, 18, 0xFFD3CEDD, 1, "O jogo sera reiniciado na nova versao.");
     } else {
-        txt(640, 390, 27, 0xFFFF7777, 1, "FALHA NA ATUALIZACAO");
-        txt(640, 435, 20, 0xFFFFFFFF, 1, "Verifique a internet e tente novamente depois.");
+        txt(640, 235, 32, 0xFFFF7777, 1, "FALHA NA ATUALIZACAO");
+        txt(640, 318, 22, 0xFFFFFFFF, 1, "Nao foi possivel baixar ou validar o arquivo.");
+        txt(640, 410, 20, 0xFFD3CEDD, 1, "Verifique a internet e tente novamente depois.");
+        caixa(480, 470, 320, 54, 14, 0xFF555064);
+        txt(640, 484, 21, 0xFFFFFFFF, 1, "A / B  -  FECHAR");
     }
 }
 

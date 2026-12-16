@@ -47,6 +47,27 @@ const Gerador GERL[NGER] = {
     { "Coração do Vulcão",    "A fonte de todo magma",           6e8,    44000, "Corazón del Volcán", "La fuente de todo el magma" },
 };
 
+
+const Gerador GERW[NGER] = {
+    { "Coral Pequeno", "Um coral cresce lentamente", 15, 0.2, "Coral Pequeno", "Un coral crece lentamente" },
+    { "Jardim de Algas", "Algas protegem novos corais", 100, 1, "Jardín de Algas", "Las algas protegen nuevos corales" },
+    { "Recife Vivo", "Um recife produz corais", 1100, 8, "Arrecife Vivo", "Un arrecife produce corales" },
+    { "Fazenda de Corais", "Cultivo submarino de corais", 12000, 47, "Granja de Corales", "Cultivo submarino de corales" },
+    { "Caverna Marinha", "Corais raros nas cavernas", 130000, 260, "Cueva Marina", "Corales raros en cuevas" },
+    { "Santuário Abissal", "Um santuário cheio de vida", 1.8e6, 1400, "Santuario Abisal", "Un santuario lleno de vida" },
+    { "Cidade Submersa", "A cidade cultiva corais", 3.3e7, 7800, "Ciudad Sumergida", "La ciudad cultiva corales" },
+    { "Coração do Oceano", "A fonte de todos os corais", 6e8, 44000, "Corazón del Océano", "La fuente de todos los corales" },
+};
+
+const Poder PODW[NPODW] = {
+    { "Luvas de Coral", "Clique de coral vale o dobro", 200, "Guantes de Coral", "El clic de coral vale el doble" },
+    { "Corrente Marinha", "Produção de corais +50%", 5000, "Corriente Marina", "Producción de corales +50%" },
+    { "Pérola de Impacto", "Clique de coral vale o triplo", 50000, "Perla de Impacto", "El clic de coral vale el triple" },
+    { "Maré Viva", "Produção de corais x2", 5e5, "Marea Viva", "Producción de corales x2" },
+    { "Jardim Abissal", "Cada máquina de coral dá +2% de produção", 5e6, "Jardín Abisal", "Cada máquina de coral da +2% de producción" },
+    { "Coração do Oceano", "Produção de corais x3", 5e7, "Corazón del Océano", "Producción de corales x3" },
+};
+
 const Poder PODL[NPODL] = {
     { "Luvas de Amianto",   "Clique de lava vale o dobro",           200,   "Guantes Ignífugos", "El clic de lava vale el doble" },
     { "Fole de Ferreiro",   "Produção de lava +50%",                 5000,  "Fuelle de Herrero", "Producción de lava +50%" },
@@ -232,7 +253,7 @@ static double marco_lava(int n)
 
 static double cresc(int mundo)
 {
-    return mundo == 2 ? 1.20 : mundo == 1 ? 1.14 : 1.15;
+    return mundo == 3 ? 1.22 : mundo == 2 ? 1.20 : mundo == 1 ? 1.14 : 1.15;
 }
 
 /* cada maquina de cristal rende +0,5% por maquina do nivel de baixo */
@@ -306,6 +327,45 @@ double jogo_lava_por_clique(const Jogo *j)
     v *= 1.0 + 0.5 * j->clq[6];
     v += 0.02 * jogo_lava_por_segundo(j);
     return v * jogo_mult_combo(j) * (1.0 + 0.01 * rec_v(j, RC_CLIQUE, 200));
+}
+
+
+int jogo_aqua_aberto(const Jogo *j)
+{
+    return jogo_lava_aberto(j) && j->magma_total >= AQUA_ABRE;
+}
+
+double jogo_aqua_por_segundo(const Jogo *j)
+{
+    double p = 0;
+    for (int i = 0; i < NGER; i++) p += GERW[i].producao * j->gerw[i] * marco_lava(j->gerw[i]);
+    if (j->podw[1]) p *= 1.5;
+    if (j->podw[3]) p *= 2;
+    if (j->podw[4]) { int total=0; for(int i=0;i<NGER;i++) total+=j->gerw[i]; p *= 1.0+0.02*total; }
+    if (j->podw[5]) p *= 3;
+    return p * (1.0 + 0.01 * jogo_conq_pts(j)) * (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_estrelas(j);
+}
+
+double jogo_aqua_por_clique(const Jogo *j)
+{
+    return (1.0 + 0.01 * jogo_conq_pts(j) + 0.5 * j->clq[8]) * (j->podw[0] ? 2.0 : 1.0) * (j->podw[2] ? 3.0 : 1.0) *
+           (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_estrelas(j) *
+           jogo_mult_combo(j) + 0.02 * jogo_aqua_por_segundo(j);
+}
+
+double jogo_custo_gerw(const Jogo *j, int i)
+{
+    return ceil(GERW[i].custo * pow(cresc(3), j->gerw[i]) * barato(j));
+}
+
+int jogo_comprar_gerw(Jogo *j, int i)
+{
+    double c = jogo_custo_gerw(j, i);
+    if (!jogo_aqua_aberto(j) || j->corais < c || j->gerw[i] >= 999) {
+        j->eventos |= EV_NEGADO; return 0;
+    }
+    j->corais -= c; j->gerw[i]++; j->maq_compradas++;
+    j->eventos |= EV_COMPRA; return 1;
 }
 
 int jogo_cristal_aberto(const Jogo *j)
@@ -396,17 +456,18 @@ static void conferir(Jogo *j)
 
 void jogo_clicar(Jogo *j)
 {
-    double v = j->mundo == 2 ? jogo_lava_por_clique(j) : j->mundo ? jogo_cristal_por_clique(j) : jogo_por_clique(j);
+    double v = j->mundo == 3 ? jogo_aqua_por_clique(j) : j->mundo == 2 ? jogo_lava_por_clique(j) : j->mundo ? jogo_cristal_por_clique(j) : jogo_por_clique(j);
     if (j->mundo == 2 && bonus_ativo(j, PR_FURIA)) v *= 25;
-    if ((j->mundo == 1 && bonus_ativo(j, PR_CRITICO)) || sorteio(j) < (j->pod[P_PEPITA] ? 0.15f : 0.05f) + 0.01f * j->clq[j->mundo * 3 + 1] + 0.01f * (float)rec_v(j, RC_CRITICO, 20)) {
-        v *= (j->pod[P_SORTE] ? 15 : 7) + j->clq[j->mundo * 3 + 2];
+    if ((j->mundo == 1 && bonus_ativo(j, PR_CRITICO)) || sorteio(j) < (j->pod[P_PEPITA] ? 0.15f : 0.05f) + 0.01f * (j->mundo < 3 ? j->clq[j->mundo * 3 + 1] : 0) + 0.01f * (float)rec_v(j, RC_CRITICO, 20)) {
+        v *= (j->pod[P_SORTE] ? 15 : 7) + (j->mundo < 3 ? j->clq[j->mundo * 3 + 2] : 0);
         j->criticos++;
         j->eventos |= EV_CRITICO;
     }
     if (j->mundo == 0 && sorteio(j) < 0.03f * j->extra[1]) v *= 2;   /* Clique Duplo */
     if (j->mundo == 1 && sorteio(j) < 0.03f * j->extra[2]) v *= 3;   /* Eco de Cristal */
     if (j->mundo == 1) v *= 1.0 + 0.10 * j->extra[3] * j->combo;     /* Combo Prismatico */
-    if (j->mundo == 2) {
+    if (j->mundo == 3) { j->corais += v; j->corais_total += v; }
+    else if (j->mundo == 2) {
         j->magma += v; j->magma_total += v;
         j->calor += (j->podl[2] ? 0.04f : 0.02f) * (bonus_ativo(j, PR_CALOR) ? 6 : 1) * (1.0f + 0.2f * j->extra[4]) * (1.0f + 0.01f * (float)rec_v(j, RC_CALOR, 100));
         if (j->calor >= 1) {          /* ERUPCAO: varios segundos de lava de uma vez */
@@ -435,15 +496,13 @@ void jogo_passo(Jogo *j, float dt)
         j->cristal += c;
         j->cristal_total += c;
     }
-    {
-        double l = jogo_lava_por_segundo(j) * dt;
-        j->magma += l;
-        j->magma_total += l;
-    }
+    { double l = jogo_lava_por_segundo(j) * dt; j->magma += l; j->magma_total += l; }
+    { double w = jogo_aqua_por_segundo(j) * dt; j->corais += w; j->corais_total += w; }
     j->calor -= dt * 0.03f;
     if (j->calor < 0) j->calor = 0;
     if (j->mundo == 1 && !jogo_cristal_aberto(j)) j->mundo = 0;
     if (j->mundo == 2 && !jogo_lava_aberto(j)) j->mundo = 0;
+    if (j->mundo == 3 && !jogo_aqua_aberto(j)) j->mundo = 0;
     j->segundos += dt;
     j->combo -= dt * 0.22f;
     if (j->combo < 0) j->combo = 0;
@@ -466,7 +525,7 @@ int jogo_clq_max(int k) { return k >= 7 ? 10 : k >= 3 ? 100 : k == 0 ? 20 : 10; 
 
 int jogo_clq_nivel(const Jogo *j, int k)
 {
-    return k < 3 ? j->clq[j->mundo * 3 + k] : k == 3 ? j->dourado[j->mundo] : k < 7 ? j->tiers[j->mundo * 3 + k - 4] : j->extra[j->mundo * 2 + k - 7];
+    int m = j->mundo > 2 ? 2 : j->mundo; return k < 3 ? j->clq[m * 3 + k] : k == 3 ? j->dourado[m] : k < 7 ? j->tiers[m * 3 + k - 4] : j->extra[m * 2 + k - 7];
 }
 
 int jogo_clq_travado(const Jogo *j, int k) { return k > 3 && k < 7 && jogo_clq_nivel(j, k - 1) < 10 && !jogo_clq_nivel(j, k); }
@@ -481,19 +540,21 @@ double jogo_clq_custo(const Jogo *j, int k)
 {
     static const double base[3] = { 200, 1000, 5000 }, mult[3] = { 1, 50, 200 };
     int n = jogo_clq_nivel(j, k);
-    return n >= jogo_clq_max(k) ? 0 : ceil(k >= 7 ? (k == 7 ? 5e4 : 2e5) * mult[j->mundo] * pow(2.5, n) : k >= 3 ? (k == 3 ? 100 : k == 4 ? 5000 : k == 5 ? 2e5 : 8e6) * mult[j->mundo] * pow(1.15, n) : base[k] * mult[j->mundo] * pow(k ? 4.0 : 3.0, n));
+    return n >= jogo_clq_max(k) ? 0 : ceil(k >= 7 ? (k == 7 ? 5e4 : 2e5) * mult[j->mundo > 2 ? 2 : j->mundo] * pow(2.5, n) : k >= 3 ? (k == 3 ? 100 : k == 4 ? 5000 : k == 5 ? 2e5 : 8e6) * mult[j->mundo > 2 ? 2 : j->mundo] * pow(1.15, n) : base[k] * mult[j->mundo > 2 ? 2 : j->mundo] * pow(k ? 4.0 : 3.0, n));
 }
 
 int jogo_comprar_clq(Jogo *j, int k)
 {
     double c = jogo_clq_custo(j, k);
-    double *saldo = j->mundo == 2 ? &j->magma : j->mundo ? &j->cristal : &j->ouro;
+    double *saldo = j->mundo == 3 ? &j->corais : j->mundo == 2 ? &j->magma : j->mundo ? &j->cristal : &j->ouro;
     if (c <= 0 || *saldo < c || jogo_clq_travado(j, k)) { j->eventos |= EV_NEGADO; return 0; }
     *saldo -= c;
-    if (k == 3) j->dourado[j->mundo]++;
-    else if (k < 3) j->clq[j->mundo * 3 + k]++;
-    else if (k < 7) j->tiers[j->mundo * 3 + k - 4]++;
-    else j->extra[j->mundo * 2 + k - 7]++;
+    { int m = j->mundo > 2 ? 2 : j->mundo;
+      if (k == 3) j->dourado[m]++;
+      else if (k < 3) j->clq[m * 3 + k]++;
+      else if (k < 7) j->tiers[m * 3 + k - 4]++;
+      else j->extra[m * 2 + k - 7]++;
+    }
     j->eventos |= EV_COMPRA;
     return 1;
 }
@@ -505,17 +566,19 @@ int jogo_pegar_pepita(Jogo *j)
     j->pepita_t = espera_pepita(j);
     j->pepitas++;
     /* cada mundo tem seus premios */
-    static const uint8_t tab[3][4] = {
+    static const uint8_t tab[4][4] = {
         { PR_OURO, PR_FRENESI,     PR_PROMO,   PR_TESOURO },
         { PR_OURO, PR_RESSONANCIA, PR_CRITICO, PR_TESOURO },
         { PR_OURO, PR_FURIA,       PR_CALOR,   PR_ERUPCAO },
+        { PR_OURO, PR_FRENESI,     PR_PROMO,   PR_TESOURO },
     };
     float r = sorteio(j);
     int m = j->mundo;
     j->premio = tab[m][r < 0.35f ? 0 : r < 0.65f ? 1 : r < 0.90f ? 2 : 3];
     j->ultima_pepita = 0;
     j->bonus_t = 0;
-    double v = m == 2 ? 120 * jogo_lava_por_segundo(j) + 30 * jogo_lava_por_clique(j) + 50
+    double v = m == 3 ? 120 * jogo_aqua_por_segundo(j) + 30 * jogo_aqua_por_clique(j) + 50
+             : m == 2 ? 120 * jogo_lava_por_segundo(j) + 30 * jogo_lava_por_clique(j) + 50
              : m == 1 ? 120 * jogo_cristal_por_segundo(j) + 30 * jogo_cristal_por_clique(j) + 50
              : 120 * jogo_por_segundo(j) + 30 * jogo_por_clique(j) + 50;
     if (j->premio == PR_FRENESI) { j->frenesi = 20.0f + (float)rec_v(j, RC_FRENESI, 30); j->frenesis++; }
@@ -602,12 +665,22 @@ int jogo_comprar_podl(Jogo *j, int i)
     return 1;
 }
 
+int jogo_comprar_podw(Jogo *j, int i)
+{
+    if (i < 0 || i >= NPODW || j->podw[i] || !jogo_aqua_aberto(j) || j->corais < PODW[i].custo) {
+        j->eventos |= EV_NEGADO; return 0;
+    }
+    j->corais -= PODW[i].custo; j->podw[i] = 1;
+    j->eventos |= EV_COMPRA; return 1;
+}
+
 /* ouro -> cristal -> lava -> ouro, pulando os trancados */
 int jogo_mundo_aberto(const Jogo *j, int m)
 {
     if (m == 0) return 1;
     if (m == 1) return jogo_cristal_aberto(j);
     if (m == 2) return jogo_lava_aberto(j);
+    if (m == 3) return jogo_aqua_aberto(j);
     return 0;
 }
 
@@ -620,9 +693,10 @@ int jogo_ir_mundo(Jogo *j, int m)
 
 int jogo_trocar_mundo(Jogo *j)
 {
-    int m = (j->mundo + 1) % 3;
+    int m = (j->mundo + 1) % 4;
     if (m == 1 && !jogo_cristal_aberto(j)) m = 0;
     if (m == 2 && !jogo_lava_aberto(j)) m = 0;
+    if (m == 3 && !jogo_aqua_aberto(j)) m = 0;
     if (m == j->mundo) { j->eventos |= EV_NEGADO; return 0; }
     j->mundo = (uint8_t)m;
     j->combo = 0;
@@ -662,10 +736,11 @@ int jogo_ascender(Jogo *j)
     j->cristal_base = j->cristal_total;
     j->magma_base = j->magma_total;
     j->ouro = j->total_run = 0;
-    j->cristal = j->magma = 0;
+    j->cristal = j->magma = j->corais = 0;
     memset(j->ger, 0, sizeof j->ger);
     memset(j->gerc, 0, sizeof j->gerc);
     memset(j->gerl, 0, sizeof j->gerl);
+    memset(j->gerw, 0, sizeof j->gerw); memset(j->podw, 0, sizeof j->podw); memset(j->podw, 0, sizeof j->podw); memset(j->podw, 0, sizeof j->podw);
     memset(j->pod, 0, sizeof j->pod);
     memset(j->podc, 0, sizeof j->podc);
     memset(j->podl, 0, sizeof j->podl);
@@ -728,14 +803,14 @@ int jogo_comprar_macica(Jogo *j)
 /* ---------- compra em quantidade ---------- */
 int jogo_lote(const Jogo *j, int mundo, int i, int n, double *custo)
 {
-    const Gerador *g = mundo == 2 ? GERL : mundo == 1 ? GERC : GER;
-    double saldo = mundo == 2 ? j->magma : mundo == 1 ? j->cristal : j->ouro;
-    int pos = mundo == 2 ? j->gerl[i] : mundo == 1 ? j->gerc[i] : j->ger[i];
+    const Gerador *g = mundo == 3 ? GERW : mundo == 2 ? GERL : mundo == 1 ? GERC : GER;
+    double saldo = mundo == 3 ? j->corais : mundo == 2 ? j->magma : mundo == 1 ? j->cristal : j->ouro;
+    int pos = mundo == 3 ? j->gerw[i] : mundo == 2 ? j->gerl[i] : mundo == 1 ? j->gerc[i] : j->ger[i];
     int ate = n > 0 ? n : 999;
     double total = 0;
     int q = 0;
     *custo = 0;
-    if ((mundo == 1 && !jogo_cristal_aberto(j)) || (mundo == 2 && !jogo_lava_aberto(j))) return 0;
+    if ((mundo == 1 && !jogo_cristal_aberto(j)) || (mundo == 2 && !jogo_lava_aberto(j)) || (mundo == 3 && !jogo_aqua_aberto(j))) return 0;
     if (pos + ate > 999) ate = 999 - pos;
     while (q < ate) {
         double c = ceil(g[i].custo * pow(cresc(mundo), pos + q) * (mundo ? barato(j) : desconto(j)));
@@ -753,7 +828,7 @@ int jogo_comprar_lote(Jogo *j, int mundo, int i, int n)
     int q = jogo_lote(j, mundo, i, n, &c), feitas = 0;
     if (!q) { j->eventos |= EV_NEGADO; return 0; }
     for (int k = 0; k < q; k++) {
-        int ok = mundo == 2 ? jogo_comprar_gerl(j, i) : mundo == 1 ? jogo_comprar_gerc(j, i) : jogo_comprar_gerador(j, i);
+        int ok = mundo == 3 ? jogo_comprar_gerw(j, i) : mundo == 2 ? jogo_comprar_gerl(j, i) : mundo == 1 ? jogo_comprar_gerc(j, i) : jogo_comprar_gerador(j, i);
         if (!ok) break;
         feitas++;
     }
@@ -1031,7 +1106,7 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
 {
     uint8_t *p = b;
     p32(&p, 0x474F4C44u);          /* "GOLD" */
-    p32(&p, 13);
+    p32(&p, 14);
     pd(&p, j->ouro); pd(&p, j->total_run); pd(&p, j->total_geral);
     pd(&p, j->cliques); pd(&p, j->criticos); pd(&p, j->pepitas); pd(&p, j->segundos);
     for (int i = 0; i < NGER; i++) p32(&p, (uint32_t)j->ger[i]);
@@ -1063,13 +1138,17 @@ void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM])
     *p++ = j->dia_feitas;
     for (int i = 0; i < NTIPOS_MISSAO; i++) pd(&p, j->dia_base[i]);
     pd(&p, j->maq_compradas);
+    pd(&p, j->corais); pd(&p, j->corais_total);
+    for (int i = 0; i < NGER; i++) p32(&p, (uint32_t)j->gerw[i]);
+    for (int i = 0; i < NPODW; i++) *p++ = j->podw[i];
     p32(&p, soma(b, (int)(p - b)));
 }
 
 int jogo_carregar(Jogo *j, const uint8_t *b, int n)
 {
-    const uint32_t ver = n == SAVE_TAM ? 13u : n == SAVE_TAM_V12 ? 12u : n == SAVE_TAM_V11 ? 11u : n == SAVE_TAM_V10 ? 10u : n == SAVE_TAM_V9 ? 9u : n == SAVE_TAM_V8 ? 8u : n == SAVE_TAM_V7 ? 7u : n == SAVE_TAM_V6 ? 6u : n == SAVE_TAM_V5 ? 5u : n == SAVE_TAM_V4 ? 4u : n == SAVE_TAM_V3 ? 3u : n == SAVE_TAM_V2 ? 2u : n == SAVE_TAM_V1 ? 1u : 0u;
+    const uint32_t ver = n == SAVE_TAM ? 14u : n == SAVE_TAM_V13 ? 13u : n == SAVE_TAM_V12 ? 12u : n == SAVE_TAM_V11 ? 11u : n == SAVE_TAM_V10 ? 10u : n == SAVE_TAM_V9 ? 9u : n == SAVE_TAM_V8 ? 8u : n == SAVE_TAM_V7 ? 7u : n == SAVE_TAM_V6 ? 6u : n == SAVE_TAM_V5 ? 5u : n == SAVE_TAM_V4 ? 4u : n == SAVE_TAM_V3 ? 3u : n == SAVE_TAM_V2 ? 2u : n == SAVE_TAM_V1 ? 1u : 0u;
     if (!ver) return 0;
+    j->corais = j->corais_total = 0; memset(j->gerw, 0, sizeof j->gerw); memset(j->podw, 0, sizeof j->podw); memset(j->podw, 0, sizeof j->podw); memset(j->podw, 0, sizeof j->podw);
     const uint8_t *p = b, *fim = b + n - 4;
     if (l32(&p) != 0x474F4C44u) return 0;
     uint32_t versao = l32(&p);
@@ -1090,7 +1169,7 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
         j->cristal = ld(&p); j->cristal_total = ld(&p);
         for (int i = 0; i < NGER; i++) { uint32_t v = l32(&p); j->gerc[i] = v > 999 ? 999 : (int)v; }
         j->mundo = *p++;
-        if (j->mundo > 2) j->mundo = 0;
+        if (j->mundo > 3) j->mundo = 0;
         if (versao >= 4) for (int i = 0; i < NPODC; i++) j->podc[i] = *p++ != 0;
         if (versao >= 5) {
             j->magma = ld(&p); j->magma_total = ld(&p);
@@ -1131,6 +1210,11 @@ int jogo_carregar(Jogo *j, const uint8_t *b, int n)
                 j->dia_feitas = *q++ & 15;
                 for (int i = 0; i < NTIPOS_MISSAO; i++) j->dia_base[i] = ld(&q);
                 j->maq_compradas = ld(&q);
+                if (versao >= 14) {
+                    j->corais = ld(&q); j->corais_total = ld(&q);
+                    for (int i = 0; i < NGER; i++) { uint32_t v = l32(&q); j->gerw[i] = v > 999 ? 999 : (int)v; }
+                    for (int i = 0; i < NPODW; i++) j->podw[i] = *q++ != 0;
+                }
                 for (int i = 0; i < NTIPOS_MISSAO; i++)          /* base maior que o contador so vem de arquivo estragado */
                     if (j->dia_base[i] > contador(j, i)) j->dia_base[i] = contador(j, i);
                 if (j->seq > 1000000u) j->seq = 1000000u;

@@ -7,7 +7,9 @@
 #define NPOD 12       /* poderes (compra unica) */
 #define NPODC 6       /* poderes de cristal (nao somem no prestigio) */
 #define NPODL 6       /* poderes de lava */
-#define LAVA_ABRE 1e9 /* cristal total para abrir o Mundo de Lava */
+#define NPODW 6       /* poderes aquaticos */       /* poderes de lava */
+#define LAVA_ABRE 1e9
+#define AQUA_ABRE 1e12 /* magma total para liberar o Mundo Aquatico */
 #define NCONQ_ANT 15  /* conquistas dos saves antigos (formato v1) */
 #define NCONQ 48      /* conquistas */
 #define NMACICA 10    /* barras macicas do Cofre Real */
@@ -50,8 +52,10 @@ extern const Gerador GER[NGER];
 extern const Gerador GERC[NGER];   /* maquinas do Mundo de Cristal */
 extern const Poder POD[NPOD];
 extern const Poder PODC[NPODC];
-extern const Gerador GERL[NGER];   /* maquinas do Mundo de Lava */
+extern const Gerador GERL[NGER];
+extern const Gerador GERW[NGER]; /* maquinas de coral do Mundo Aquatico */   /* maquinas do Mundo de Lava */
 extern const Poder PODL[NPODL];
+extern const Poder PODW[NPODW];
 extern const Conquista CONQ[NCONQ];
 
 typedef struct {
@@ -65,9 +69,12 @@ typedef struct {
     uint8_t macicas;          /* barras do cofre: cada uma dobra o ouro, nao somem no prestigio */
     double cristal, cristal_total;   /* Mundo de Cristal: nao some no prestigio */
     int gerc[NGER];
-    uint8_t mundo;            /* 0 = ouro, 1 = cristal, 2 = lava */
+    uint8_t mundo;            /* 0 = ouro, 1 = cristal, 2 = lava, 3 = aquatico */
     uint8_t podc[NPODC];
     double magma, magma_total;       /* Mundo de Lava */
+    double corais, corais_total;   /* Mundo Aquatico: economia independente */
+    int gerw[NGER];
+    uint8_t podw[NPODW];
     int gerl[NGER];
     uint8_t podl[NPODL];
     int64_t visto;            /* ultima hora (UTC, s) vista pelo jogo; nunca anda para tras */
@@ -115,7 +122,7 @@ double jogo_por_clique(const Jogo *j);        /* sem critico */
 float  jogo_mult_combo(const Jogo *j);
 double jogo_custo_gerador(const Jogo *j, int i);
 int    jogo_comprar_gerador(Jogo *j, int i);
-/* compra em quantidade: mundo 0 ouro, 1 cristal, 2 lava; n unidades (n <= 0: o maximo que der) */
+/* compra em quantidade: mundo 0 ouro, 1 cristal, 2 lava, 3 corais; n unidades (n <= 0: o maximo que der) */
 int    jogo_lote(const Jogo *j, int mundo, int i, int n, double *custo);   /* quantas compraria (ate n) e o custo total */
 int    jogo_comprar_lote(Jogo *j, int mundo, int i, int n);                /* quantas comprou */
 int    jogo_comprar_poder(Jogo *j, int i);
@@ -144,6 +151,12 @@ double jogo_lava_por_clique(const Jogo *j);
 double jogo_custo_gerl(const Jogo *j, int i);
 int    jogo_comprar_gerl(Jogo *j, int i);
 int    jogo_comprar_podl(Jogo *j, int i);
+double jogo_aqua_por_segundo(const Jogo *j);
+double jogo_aqua_por_clique(const Jogo *j);
+double jogo_custo_gerw(const Jogo *j, int i);
+int    jogo_comprar_gerw(Jogo *j, int i);
+int    jogo_comprar_podw(Jogo *j, int i);
+int    jogo_aqua_aberto(const Jogo *j);
 double jogo_bonus_calor(const Jogo *j);         /* x1,0 a x1,5: calor da lava na producao de lava */
 double jogo_bonus_lava(const Jogo *j);          /* multiplicador que a lava da no cristal */              /* 0 se o mundo de cristal ainda esta trancado */
 /* ganho offline */
@@ -192,7 +205,8 @@ int    jogo_prestigiar(Jogo *j);
 #define SAVE_TAM_V10 (SAVE_TAM_V9 + 6)                         /* com o melhorador de clique */
 #define SAVE_TAM_V11 (SAVE_TAM_V10 + 4 + 4 + 8 + 8)            /* com a Ascensao */
 #define SAVE_TAM_V12 (SAVE_TAM_V11 + 16 + (NCONQ - NCONQ_ANT))  /* com as conquistas novas */
-#define SAVE_TAM (SAVE_TAM_V12 + 4 + 4 + 4 + 1 + NTIPOS_MISSAO * 8 + 8)   /* com as missoes diarias */
+#define SAVE_TAM_V13 (SAVE_TAM_V12 + 4 + 4 + 4 + 1 + NTIPOS_MISSAO * 8 + 8)
+#define SAVE_TAM (SAVE_TAM_V13 + 16 + NGER * 4 + NPODW) /* Mundo Aquatico */   /* com as missoes diarias */
 void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM]);
 int  jogo_carregar(Jogo *j, const uint8_t *b, int n);   /* 1 se o arquivo vale */
 
