@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Desenha todas as artes e a fonte e grava atlas.bin + sprites.h.
 So precisa rodar de novo se mudar a arte (requer Pillow); o build do console usa os arquivos prontos."""
-import math, struct
+import math, struct, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
 K = 4  # desenha 4x maior e reduz, para bordas suaves
@@ -306,7 +306,7 @@ def moeda_clara():
 sprites = []
 branco = Image.new('RGBA', (8, 8), (255, 255, 255, 255))
 for nome, im in [('BRANCO', branco), ('MOEDA', moeda()), ('RAIOS', raios()), ('BRILHO', radial(128, 1.6)),
-                 ('PEPITA', pepita()), ('BOLA', bolinha()), ('CAIXA', caixa()), ('MAO', mao()), ('MOEDA_CLARA', moeda_clara())]:
+                 ('PEPITA', pepita()), ('BOLA', bolinha()), ('CAIXA', caixa()), ('MAO', mao()), ('MOEDA_CLARA', moeda_clara()), ('CATAVENTO', Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'catavento.png')).convert('RGBA')), ('CORAL', Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'coral_clicador.png')).convert('RGBA'))]:
     sprites.append((nome, im))
 for i, f in enumerate(ICONES):
     sprites.append(('ICONE%d' % i, icone(f)))
@@ -360,7 +360,7 @@ with open('sprites.h', 'w', encoding='utf-8') as h:
     h.write('/* gerado por gerar_arte.py */\n#ifndef SPRITES_H\n#define SPRITES_H\n#include <stdint.h>\n')
     h.write('#define ATLAS_W %d\n#define ATLAS_H %d\n' % (W, H))
     h.write('typedef struct { uint16_t x, y, w, h; } Sprite;\n')
-    h.write('enum { %s, S_ICONES, S_MAPA = S_ICONES + %d, %s, S_TOTAL };\n' % (', '.join('S_' + n for n, _ in sprites[:9]), len(ICONES),
+    h.write('enum { %s, S_ICONES = S_CORAL + 1, S_MAPA = S_ICONES + %d, %s, S_TOTAL };\n' % (', '.join('S_' + n for n, _ in sprites[:11]), len(ICONES),
             ', '.join(('S_MAPA_' + n) + (' = S_MAPA' if k == 0 else '') for k, n in enumerate(MAPA))))
     h.write('static const Sprite SPR[S_TOTAL] = {\n')
     for (n, im), p in zip(sprites, pos): h.write('    {%d,%d,%d,%d},\n' % (*p, *im.size))
