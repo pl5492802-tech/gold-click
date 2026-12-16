@@ -13,6 +13,10 @@
 #include <fcntl.h>
 #include <sys/select.h>
 #include <errno.h>
+#include <netinet/in.h>
+#ifndef IPPROTO_TCP
+#define IPPROTO_TCP 6
+#endif
 #include "rede.h"
 #include "rede_config.h"
 
@@ -43,16 +47,19 @@ static int http_get(const char *caminho, char *saida, int max)
     dica.ai_family = AF_INET;
     dica.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(HOST, "80", &dica, &r) != 0 || !r) { erro_cod = 1; return 0; }
-    int s = socket(AF_INET, SOCK_STREAM, 0);
+    /* O Xbox 360 recusa socket() com protocolo 0 (erro 2 no ranking): tem de ser IPPROTO_TCP.
+       Tenta TCP explicito primeiro e, se falhar, o jeito antigo. */
+    int s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s < 0) s = socket(AF_INET, SOCK_STREAM, 0);
     if (s < 0) { freeaddrinfo(r); erro_cod = 2; return 0; }
     struct timeval tv = { TEMPO_REDE, 0 };
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
     /* connect com limite de tempo (internet ruim nao deixa o ranking preso em "Conectando") */
     int fl = fcntl(s, F_GETFL, 0);
-    fcntl(s, F_SETFL, fl | O_NONBLOCK);
+    int naobloq = fl != -1 && fcntl(s, F_SETFL, fl | O_NONBLOCK) != -1;   /* se o console nao suportar, conecta bloqueando (SO_SNDTIMEO limita) */
     int ok = connect(s, r->ai_addr, r->ai_addrlen) == 0;
-    if (!ok && (errno == EINPROGRESS || errno == EWOULDBLOCK)) {
+    if (!ok && naobloq && (errno == EINPROGRESS || errno == EWOULDBLOCK)) {
         fd_set w; FD_ZERO(&w); FD_SET(s, &w);
         struct timeval t2 = { TEMPO_REDE, 0 };
         if (select(s + 1, NULL, &w, NULL, &t2) > 0) {
@@ -62,7 +69,7 @@ static int http_get(const char *caminho, char *saida, int max)
     }
     freeaddrinfo(r);
     if (!ok) { close(s); erro_cod = 3; return 0; }
-    fcntl(s, F_SETFL, fl);
+    if (naobloq) fcntl(s, F_SETFL, fl);
     char pedido[384];
     int n = snprintf(pedido, sizeof pedido,
         "GET %s HTTP/1.0\r\nHost: " HOST "\r\nUser-Agent: GoldClicker360\r\nConnection: close\r\n\r\n", caminho);
