@@ -60,8 +60,10 @@ jobs:
       - name: Baixar o xsdk e bibliotecas HTTPS
         run: |
           git clone --depth 1 https://github.com/xenosworks/xsdk.git /opt/xsdk
-          git clone --depth 1 --branch xenon https://github.com/xenosworks/mbedtls-xenon.git /opt/mbedtls-xenon
-          git clone --depth 1 --branch xenon https://github.com/xenosworks/curl-xenon.git /opt/curl-xenon
+          git clone --depth 1 --recurse-submodules --shallow-submodules --branch xenon https://github.com/xenosworks/mbedtls-xenon.git /opt/mbedtls-xenon
+          git clone --depth 1 --recurse-submodules --shallow-submodules --branch xenon https://github.com/xenosworks/curl-xenon.git /opt/curl-xenon
+          git -C /opt/mbedtls-xenon submodule update --init --recursive
+          git -C /opt/curl-xenon submodule update --init --recursive
 
       - uses: actions/cache@v4
         id: tc
