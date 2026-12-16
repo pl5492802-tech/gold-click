@@ -5,6 +5,7 @@
 #include "gfx_xbox.h"
 #include "som.h"
 #include "rede.h"
+#include "atualizador.h"
 #include "xsdk/xam.h"
 #include "xsdk/gpu.h"
 #include "xsdk/kernel.h"
@@ -119,7 +120,14 @@ int main(void)
         xsdk_log_write("gold: falha ao carregar os graficos");
         return 1;
     }
+    int acabou_de_atualizar = atualizador_limpar_pos_instalacao();
     app_iniciar(&app, (uint32_t)xsdk_gpu_clock() | 1u);
+    if (acabou_de_atualizar) {
+        snprintf(app.aviso, sizeof app.aviso, "%s", "JOGO ATUALIZADO!");
+        snprintf(app.aviso2, sizeof app.aviso2, "%s", "Voce esta usando a nova versao.");
+        app.aviso_t = 5.0f;
+    }
+    atualizador_iniciar();
     for (int i = 0; i < 3; i++) {
         Jogo salvo;
         jogo_novo(&salvo, (uint32_t)(i + 1) * 0x12345u);
@@ -147,6 +155,14 @@ int main(void)
         unsigned novo = agora & ~antes;
         antes = agora;
         app_passo(&app, agora, novo, dt);
+        if (app.update_reabrir) {
+            app.update_reabrir = 0;
+            if (slot_ativo >= 0) gravar(); /* preserva o save antes de reiniciar */
+            if (!atualizador_reabrir()) {
+                app.update_oculto = 0;
+                xsdk_log_write("gold: falha ao trocar o XEX; backup preservado quando possivel");
+            }
+        }
         if (app.slot_pedido) {
             int escolhido = app.slot_pedido - 1;
             app.slot_pedido = 0;

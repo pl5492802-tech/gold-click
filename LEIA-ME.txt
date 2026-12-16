@@ -3,8 +3,9 @@ GOLD CLICKER - Xbox 360 (RGH/JTAG), feito com o xsdk
 COMO GERAR O XEX
 1. Crie um repositorio novo no GitHub e envie TODOS os arquivos deste zip para a raiz
    (incluindo a pasta escondida .github/workflows/build.yml).
-2. Abra a aba Actions > "Gerar XEX". A primeira vez demora bem mais (compila o compilador).
-3. Baixe o artefato "Gold-Clicker", copie o default.xex para uma pasta no console e abra pelo Aurora.
+2. Abra a aba Actions > "Gerar XEX". A primeira vez demora bem mais (compila o compilador e as bibliotecas HTTPS).
+3. Baixe o artefato "Gold-Clicker-atualizador" e copie default.xex E cacert.pem para a mesma pasta no console.
+4. Abra default.xex pelo Aurora. Depois desta primeira instalacao, as atualizacoes podem ser baixadas pelo proprio jogo.
 
 CONTROLES
 A ou RT ........ clicar na moeda (alterne os dois para clicar mais rapido)
@@ -159,3 +160,23 @@ Aba nova "Missoes" (a ultima; aparece uma bolinha vermelha nela quando tem bau p
 - Ajustes: game.h (NMISSOES, DIA_FUSO, BAU_MIN, BAU_BONUS_DIA, BAU_ESPECIAL_DIA), game.c (META_MISSAO = metas de cada tipo,
   jogo_bau_previa = premios), app.c (missoes = tela da aba).
 - Teste da logica no PC: gcc -I. pc/teste_missoes.c game.c -lm -o teste && ./teste
+
+
+ATUALIZADOR AUTOMATICO (NOVO)
+- O jogo consulta update.json no ultimo Release do GitHub ao iniciar.
+- Se existir uma versao maior, aparece a tela "NOVA ATUALIZACAO" com Atualizar agora / Depois.
+- O download usa HTTPS, segue redirecionamentos do GitHub e confere tamanho + SHA-256.
+- Ao terminar, aparece "REABRIR JOGO". O jogo guarda o XEX antigo como backup, coloca o novo em default.xex e inicia esse caminho.
+- A versao nova apaga o backup somente depois que iniciou. Se a troca ou o inicio falhar, tenta restaurar o XEX antigo.
+
+CONFIGURAR ANTES DO PRIMEIRO BUILD COM ATUALIZADOR
+1. O GitHub Actions preenche GOLD_UPDATE_REPO automaticamente com o repositorio onde estes arquivos estao.
+2. O repositorio precisa ser PUBLICO para que o Xbox consiga baixar os arquivos do Release sem login.
+3. Copie default.xex E cacert.pem para a mesma pasta no Xbox 360. O arquivo cacert.pem e necessario para HTTPS.
+4. ALERTA DE SEGURANCA: rede_config.h contem chaves privadas do Dreamlo. Essas chaves tambem ficam dentro do .xex;
+   antes de publicar o repositorio ou distribuir o XEX publicamente, troque/revogue essas chaves e mova o envio
+   das pontuacoes para um servidor seu. Nao existe forma de esconder com seguranca uma chave privada dentro
+   de um executavel entregue aos jogadores.
+5. Para publicar uma atualizacao, basta enviar as alteracoes do jogo para a branch principal (main ou master). O workflow "Publicar atualizacao automaticamente" compila, aumenta a versao de patch (1.0.0, 1.0.1, 1.0.2...), cria a tag e publica o Release com default.xex, cacert.pem e update.json. Nao crie tags manualmente. Veja PUBLICAR-ATUALIZACOES.txt para o passo a passo.
+
+IMPORTANTE: a primeira instalacao desta versao com atualizador ainda precisa ser copiada manualmente para o console, junto com cacert.pem. Depois disso, as futuras versoes podem ser instaladas pelo proprio jogo. O atualizador so substitui default.xex na pasta de onde o jogo foi iniciado; mantenha esse nome/caminho fixo.

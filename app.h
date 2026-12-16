@@ -49,6 +49,7 @@ typedef struct {
     Jogo saves[3]; uint8_t save_existe[3];
     int lava_avisada;      /* ja mostrou o aviso do vulcao */
     int gravar, sair;      /* pedidos para a plataforma */
+    int update_oculto, update_reabrir; /* modal do atualizador */
     int volta;             /* 1 = acabou de abrir, 2 = tela "bem-vindo de volta" aberta */
     Retorno ret;
     int ranking;           /* tela do ranking mundial aberta (Y no lobby) */

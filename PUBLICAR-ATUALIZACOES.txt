@@ -1,0 +1,25 @@
+GOLD CLICKER - PUBLICACAO AUTOMATICA DE ATUALIZACOES
+
+CONFIGURACAO INICIAL (UMA VEZ)
+1. Envie esta pasta completa para o seu repositorio GitHub.
+2. Use a branch principal chamada main ou master.
+3. Em Settings > Actions > General, deixe permitido que Actions execute workflows.
+4. Em Settings > Actions > General > Workflow permissions, selecione permissao de leitura e escrita (Read and write permissions), se a organizacao/repositorio exigir essa configuracao. O workflow ja solicita contents: write.
+5. O repositorio precisa ser publico para o Xbox baixar o Release sem login.
+6. Rode Actions > Publicar atualizacao automaticamente > Run workflow uma vez, ou faca um primeiro envio de codigo para main/master.
+7. Aguarde o workflow terminar com sucesso. Em Releases deve aparecer Gold Clicker v1.0.0 (na primeira publicacao, se ainda nao houver tags).
+
+COMO PUBLICAR AS PROXIMAS ATUALIZACOES
+1. Edite o codigo/arquivos do jogo no seu computador.
+2. Envie os arquivos alterados para a branch main (ou master) do GitHub usando Add file > Upload files, ou pelo Git.
+3. Pronto: o GitHub inicia sozinho o workflow "Publicar atualizacao automaticamente".
+4. A cada publicacao bem-sucedida, o numero aumenta automaticamente: 1.0.0, 1.0.1, 1.0.2...
+5. Quando o Release aparecer como publicado, jogadores que abrirem o Gold Clicker conectado a internet receberao o aviso de atualizacao.
+
+IMPORTANTE
+- Nao crie tags manualmente; o workflow cria vX.Y.Z.
+- Se o workflow falhar, nenhuma nova versao e publicada. Abra Actions, entre na execucao vermelha e veja o primeiro passo com erro.
+- A primeira instalacao da versao que contem o atualizador continua manual: copie default.xex e cacert.pem para a pasta do jogo.
+- O Xbox precisa conseguir acessar o GitHub sem login; por isso o repositorio/releases devem estar publicos.
+- Antes de tornar publico ou distribuir o executavel, revise as chaves privadas do Dreamlo em rede_config.h. Chaves embutidas no XEX podem ser extraidas.
+- O workflow so publica se a compilacao gerar build/default.xex e build/cacert.pem. O resultado precisa ser testado no Xbox 360 RGH/JTAG.

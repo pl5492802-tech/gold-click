@@ -3,6 +3,7 @@
 #include <string.h>
 #include "app.h"
 #include "gfx.h"
+#include "atualizador.h"
 
 #define MX 300.0f          /* centro da moeda */
 #define MY 405.0f
@@ -549,6 +550,23 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
     a->eventos = 0;
     a->salvo_t -= dt;
     if (a->intro_t > 0) { abertura(a, novo, dt); return; }
+
+    /* Atualizacao: a pergunta fica sobre o jogo. Durante o download o jogo espera;
+       depois de baixar, A manda iniciar o novo default.xex. */
+    {
+        int u = atualizador_estado();
+        if (u == ATU_DISPONIVEL && !a->update_oculto) {
+            if (novo & C_A) atualizador_baixar();
+            else if (novo & (C_B | C_BACK)) a->update_oculto = 1;
+            return;
+        }
+        if (u == ATU_BAIXANDO) return;
+        if (u == ATU_PRONTO) { if (novo & C_A) a->update_reabrir = 1; return; }
+        if (u == ATU_ERRO_DOWNLOAD && !a->update_oculto) {
+            if (novo & (C_A | C_B | C_BACK)) a->update_oculto = 1;
+            return;
+        }
+    }
     if (a->lobby) {                      /* o jogo segue rendendo atras do lobby */
         lobby_passo(a, novo, dt);
         if (!a->lobby) {                 /* saiu do lobby: limpa o clique animado */
@@ -1910,6 +1928,48 @@ static void tela_config(const App *a)
     sombra(935, 480, 26, 0xFFFFFFFF, 1, j->idioma ? "Español" : "Português");
 }
 
+static void tela_atualizacao(const App *a)
+{
+    int u = atualizador_estado();
+    if (u == ATU_DISPONIVEL && a->update_oculto) return;
+    if (u == ATU_ERRO_DOWNLOAD && a->update_oculto) return;
+    if (u != ATU_DISPONIVEL && u != ATU_BAIXANDO && u != ATU_PRONTO && u != ATU_ERRO_DOWNLOAD) return;
+
+    caixa(250, 150, 780, 420, 24, 0xF0141020);
+    ret(282, 190, 716, 3, 0xFFFFC94A);
+    if (u == ATU_DISPONIVEL) {
+        txt(640, 220, 34, 0xFFFFD35A, 1, "NOVA ATUALIZACAO!");
+        txt(640, 292, 23, 0xFFFFFFFF, 1, "Uma nova versao do Gold Clicker esta disponivel.");
+        char linha[80];
+        snprintf(linha, sizeof linha, "Versao nova: %s", atualizador_versao());
+        txt(640, 340, 22, 0xFFFFD35A, 1, linha);
+        caixa(420, 405, 440, 58, 16, 0xFF8B5C16);
+        txt(640, 420, 24, 0xFFFFFFFF, 1, "A  -  ATUALIZAR AGORA");
+        txt(640, 500, 19, 0xFFD3CEDD, 1, "B  -  DEPOIS");
+    } else if (u == ATU_BAIXANDO) {
+        float p = atualizador_progresso();
+        char linha[64];
+        snprintf(linha, sizeof linha, "Baixando atualizacao... %.0f%%", p * 100.0f);
+        txt(640, 252, 30, 0xFFFFD35A, 1, "ATUALIZANDO JOGO");
+        txt(640, 338, 22, 0xFFFFFFFF, 1, linha);
+        caixa(390, 390, 500, 24, 12, 0xFF494253);
+        caixa(394, 394, 492 * p, 16, 8, 0xFF27B45A);
+        txt(640, 470, 18, 0xFFD3CEDD, 1, "Nao desligue o console durante o download.");
+    } else if (u == ATU_PRONTO) {
+        txt(640, 220, 34, 0xFF65E58A, 1, "ATUALIZACAO BAIXADA!");
+        txt(640, 300, 23, 0xFFFFFFFF, 1, "A nova versao esta pronta para iniciar.");
+        caixa(420, 390, 440, 66, 16, 0xFF237A3F);
+        txt(640, 407, 27, 0xFFFFFFFF, 1, "A  -  REABRIR JOGO");
+        txt(640, 492, 18, 0xFFD3CEDD, 1, "O jogo sera reiniciado na nova versao.");
+    } else {
+        txt(640, 235, 32, 0xFFFF7777, 1, "FALHA NA ATUALIZACAO");
+        txt(640, 318, 22, 0xFFFFFFFF, 1, "Nao foi possivel baixar ou validar o arquivo.");
+        txt(640, 410, 20, 0xFFD3CEDD, 1, "Verifique a internet e tente novamente depois.");
+        caixa(480, 470, 320, 54, 14, 0xFF555064);
+        txt(640, 484, 21, 0xFFFFFFFF, 1, "A / B  -  FECHAR");
+    }
+}
+
 void app_desenhar(const App *a)
 {
     g_idioma = a->j.idioma;
@@ -1922,6 +1982,7 @@ void app_desenhar(const App *a)
         else tela_lobby(a);
         if (a->ranking) tela_ranking(a);
         if (a->pausa) tela_pausa(a);
+        tela_atualizacao(a);
         return;
     }
     lado_moeda(a);
@@ -1958,4 +2019,5 @@ void app_desenhar(const App *a)
         caixa(1020, 668, 212, 36, 12, alfa(a->salvo_ok ? 0xF0245A30 : 0xF08A2A20, al));
         txt(1126, 676, 19, alfa(0xFFFFFFFF, al), 1, a->salvo_ok ? TR("Jogo salvo", "Partida guardada") : TR("Erro ao salvar", "Error al guardar"));
     }
+    tela_atualizacao(a);
 }
