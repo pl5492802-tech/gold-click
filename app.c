@@ -2210,21 +2210,9 @@ static void tela_ranking(const App *a)
 /* tela Creditos aberta pelo botao do lobby: o mesmo quadro final da abertura */
 static void tela_creditos_lobby(const App *a)
 {
-    const uint32_t BORDA = 0xFFE6B422, PRETO = 0xFF050505, OPACO = 0xFFFFFFFF;
-    float pulo = 1 + 0.03f * sinf(a->t * 3);
-    fundo_creditos(1);
-    risco(140, 180, 350, 180, 5, BORDA);
-    risco(930, 180, 1140, 180, 5, BORDA);
-    hexa(640, 180, 440, 66, 34, PRETO, BORDA, 4);
-    sombra(640, 180 - 16, 34, OURO_TXT, 1, TR("CRÉDITOS", "CRÉDITOS"));
-    sombra(640, 262, 44, OPACO, 1, "Created by");
-    hexa(640, 385, 900, 112, 60, PRETO, BORDA, 4);
-    sombra(640, 385 - 64 * pulo * 0.62f, 64 * pulo, OURO_TXT, 1, "reddit: pllucas5532");
-    risco(140, 505, 380, 505, 5, BORDA);
-    risco(900, 505, 1140, 505, 5, BORDA);
-    hexa(640, 505, 410, 58, 30, PRETO, BORDA, 4);
-    sombra(640, 505 - 15, 30, OURO_TXT, 1, "GOLD CLICKER");
-    botao(560, 640, "B", 0xFFB84040, TR("Voltar", "Volver"), 0);
+    (void)a;
+    /* a arte (arte/mapa_creditos.png) ja traz titulo, nomes e agradecimento; B/A/START/BACK fecham */
+    spr(S_MAPA_CREDITOS, 0, 0, 1280, 720, 0xFFFFFFFF);
 }
 
 static void tela_lobby(const App *a)
