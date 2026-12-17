@@ -218,7 +218,12 @@ static void icone_mundo(const Jogo *j, float t, float x, float y, float lado, fl
 
 static void icone_mundo(const Jogo *j, float t, float x, float y, float lado, float al)
 {
-    if (j->mundo == 4) spr_rot(S_CATAVENTO, x + lado * 0.5f, y + lado * 0.5f, lado, t * 1.35f, alfa(0xFFFFFFFF, al));
+    if (j->mundo == 4) {
+        /* o pau fica parado; so a helice (com o miolo) gira, em torno do miolo (64,48 na arte 128x132) */
+        float k = lado / 128.0f;
+        spr(S_MAPA_CATAVENTO_PAU, x, y, lado, 132.0f * k, alfa(0xFFFFFFFF, al));
+        spr_rot(S_MAPA_CATAVENTO_HELICE, x + 64.0f * k, y + 48.0f * k, 100.0f * k, t * 1.35f, alfa(0xFFFFFFFF, al));
+    }
     else if (j->mundo == 3) coral_icone(t,x,y,lado,al);
     else if (j->mundo == 2 && lado < 60) {
         spr(S_BOLA, x, y, lado, lado, tom(0xC03010, 1, al));
@@ -1741,15 +1746,21 @@ static void tela_mapa(const App *a)
         caixa(cx[i]-105,454,210,58,10,0xFF1B1525);
         txt(cx[i],475,27,0xFFD0CCD8,1,"????");
     }
-    /* O quinto mundo comeca em cinza e revela a estrela ao cumprir a meta. */
+    /* O quinto mundo comeca cinza ("????", ja na arte base) e, ao liberar, a medalha do Mundo Celestial
+       (arte/mapa_astro.png, feita por montar_astro.py) cobre a cinza. Ela e um recorte opaco da arte 1672x941. */
     if(aberto[4]) {
-        /* substitui o miolo cinza e o texto ???? por uma medalha violeta desbloqueada */
-        spr(S_BRILHO,1041,258,200,200,0x70A97BFF);
-        spr(S_BOLA,1056,273,170,170,0xFF39306D);
-        spr(S_BOLA,1069,286,144,144,0xFF19152F);
-        estrela_icone(a->t,1086,303,110,1.0f);
-        caixa(1029,444,224,78,12,0xFF24172F);
-        txt(1141,475,18,0xFFE1CEFF,1,TR("MUNDO CELESTIAL","MUNDO CELESTIAL"));
+        const float k=1280.0f/1672.0f;
+        float pulso=0.30f+0.18f*sinf(a->t*2.2f);
+        spr(S_BRILHO,1141-130,337-130,260,260,alfa(0xFFB58AFF,pulso));
+        spr(S_MAPA_ASTRO,1322*k,276*k,350*k,420*k,0xFFFFFFFF);
+        /* brilhos que piscam sobre o ceu da medalha */
+        static const float E[5][3]={{-55,-62,0.0f},{48,-48,1.3f},{-30,-12,2.1f},{62,6,0.7f},{8,-78,1.9f}};
+        for(int i=0;i<5;i++){
+            float b=0.5f+0.5f*sinf(a->t*3.0f+E[i][2]*3.0f);
+            float r=(3.5f+4.5f*b);
+            ret(1141+E[i][0]-r,337+E[i][1]-0.8f,2*r,1.6f,alfa(0xFFFFF4C8,0.35f+0.6f*b));
+            ret(1141+E[i][0]-0.8f,337+E[i][1]-r,1.6f,2*r,alfa(0xFFFFF4C8,0.35f+0.6f*b));
+        }
     }
     /* realce da selecao */
     if(a->mapa_sel>=0 && a->mapa_sel<5) {
@@ -2010,7 +2021,7 @@ static int mundo_mais_evoluido(const Jogo *j)
 static void tela_saves(const App *a)
 {
     /* arte: a imagem do menu (arte/mapa_saves_*.png), sem distorcer; so o texto de tempo/dinheiro e desenhado aqui */
-    static const int barra[3] = { S_MAPA_SAVES_BARRA_OURO, S_MAPA_SAVES_BARRA_CRISTAL, S_MAPA_SAVES_BARRA_LAVA };
+    static const int barra[5] = { S_MAPA_SAVES_BARRA_OURO, S_MAPA_SAVES_BARRA_CRISTAL, S_MAPA_SAVES_BARRA_LAVA, S_MAPA_SAVES_BARRA_AQUA, S_MAPA_SAVES_BARRA_ASTRO };
     static const int mundo_img[3] = { S_MAPA_SAVES_MUNDO_OURO, S_MAPA_SAVES_MUNDO_CRISTAL, S_MAPA_SAVES_MUNDO_LAVA };
     static const int titulo[3] = { S_MAPA_SAVES_TITULO1, S_MAPA_SAVES_TITULO2, S_MAPA_SAVES_TITULO3 };
     static const int topo[3] = { 268, 446, 625 };      /* topo de cada barra na imagem original 1672x941 */
@@ -2027,9 +2038,9 @@ static void tela_saves(const App *a)
         int sel = i == a->save_sel;
         float t = (float)topo[i];
         float bx = 268 * K, by = (t - 4) * K;
-        const Sprite *sb = &SPR[barra[base_mundo]], *st = &SPR[titulo[i]], *sm = &SPR[mundo_img[base_mundo]];
+        const Sprite *sb = &SPR[barra[mundo]], *st = &SPR[titulo[i]], *sm = &SPR[mundo_img[base_mundo]];
         if (sel) spr(S_BRILHO, bx - 30, by - 22, sb->w + 60, sb->h + 44, alfa(0xFFFFC040, 0.35f + 0.25f * pulso));
-        spr(barra[base_mundo], bx, by, sb->w, sb->h, sel ? 0xFFFFFFFF : 0xFFA8A8A8);
+        spr(barra[mundo], bx, by, sb->w, sb->h, sel ? 0xFFFFFFFF : 0xFFA8A8A8);
         spr(titulo[i], 940 * K, (t + 14) * K, st->w, st->h, sel ? 0xFFFFFFFF : 0xFFBBBBBB);
         spr(mundo_img[base_mundo], 900 * K, (t + 76) * K, sm->w, sm->h, sel ? 0xFFFFFFFF : 0xFFBBBBBB);
         if (mundo >= 3) {
