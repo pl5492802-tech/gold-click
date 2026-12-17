@@ -1626,7 +1626,7 @@ static void painel(const App *a)
                 if (GERA[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERA[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s,sizeof s,TR("+%s/s cada  -  %s","+%s/s c/u  -  %s"),n,DESC(GERA[i]));
                 if(txt_larg(17,s)>380)snprintf(s,sizeof s,TR("+%s/s cada","+%s/s c/u"),n);
-                linha(a,y,i==sel,-1,oculto?"???":NOME(GERA[i]),oculto?TR("Continue brilhando","Sigue brillando"):s,oculto); icone_item_mundo(4,i < NGER_ANT ? i : i - 2,624,y+6,56,a->t);
+                linha(a,y,i==sel,-1,oculto?"???":NOME(GERA[i]),oculto?TR("Continue brilhando","Sigue brillando"):s,oculto); if(i<NGER_ANT) icone_item_mundo(4,i,624,y+6,56,a->t); else spr(S_ICONES+58+(i-NGER_ANT),624,y+6,56,56,oculto?0xFF50485C:0xFFFFFFFF);
                 snprintf(s,sizeof s,"x%d",j->gera[i]);txt(1204,y+38,20,0xFFFFFFFF,2,s);preco_lote(a,y,4,i);
             } else if (a->aba == ABA_PODERES && i >= (j->mundo ? NPODC : NPOD)) {
                 int w = j->mundo, x = i - (w ? NPODC : NPOD);
@@ -1645,7 +1645,7 @@ static void painel(const App *a)
                 if (GERW[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERW[i].producao); if (n[1] == '.') n[1] = ','; }
                 snprintf(s,sizeof s,TR("+%s/s cada  -  %s","+%s/s c/u  -  %s"),n,DESC(GERW[i]));
                 if(txt_larg(17,s)>380)snprintf(s,sizeof s,TR("+%s/s cada","+%s/s c/u"),n);
-                linha(a,y,i==sel,-1,oculto?"???":NOME(GERW[i]),oculto?TR("Continue cultivando","Sigue cultivando"):s,oculto); icone_item_mundo(3,i < NGER_ANT ? i : i - 2,624,y+6,56,a->t);
+                linha(a,y,i==sel,-1,oculto?"???":NOME(GERW[i]),oculto?TR("Continue cultivando","Sigue cultivando"):s,oculto); if(i<NGER_ANT) icone_item_mundo(3,i,624,y+6,56,a->t); else spr(S_ICONES+56+(i-NGER_ANT),624,y+6,56,56,oculto?0xFF50485C:0xFFFFFFFF);
                 snprintf(s,sizeof s,"x%d",j->gerw[i]);txt(1204,y+38,20,0xFFFFFFFF,2,s);preco_lote(a,y,3,i);
             } else if (a->aba == ABA_GARIMPO && j->mundo == 2) {
                 int oculto = i > 0 && !j->gerl[i - 1] && !j->gerl[i] && jogo_magma_run(j) < GERL[i].custo * 0.5;
@@ -1653,7 +1653,7 @@ static void painel(const App *a)
                 if (GERL[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERL[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERL[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
-                linha(a, y, i == sel, 36 + (i < NGER_ANT ? i : i - 2), oculto ? "???" : NOME(GERL[i]), oculto ? TR("Continue derretendo", "Sigue fundiendo") : s, oculto);
+                linha(a, y, i == sel, (i < NGER_ANT ? 36 + i : 54 + (i - NGER_ANT)), oculto ? "???" : NOME(GERL[i]), oculto ? TR("Continue derretendo", "Sigue fundiendo") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->gerl[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 2, i);
@@ -1663,7 +1663,7 @@ static void painel(const App *a)
                 if (GERC[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERC[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERC[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
-                linha(a, y, i == sel, 22 + (i < NGER_ANT ? i : i - 2), oculto ? "???" : NOME(GERC[i]), oculto ? TR("Continue lapidando", "Sigue tallando") : s, oculto);
+                linha(a, y, i == sel, (i < NGER_ANT ? 22 + i : 52 + (i - NGER_ANT)), oculto ? "???" : NOME(GERC[i]), oculto ? TR("Continue lapidando", "Sigue tallando") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->gerc[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 1, i);
@@ -1674,7 +1674,7 @@ static void painel(const App *a)
                 if (GER[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GER[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GER[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
-                linha(a, y, i == sel, i < NGER_ANT ? i : i - 2, oculto ? "???" : NOME(GER[i]), oculto ? TR("Continue garimpando", "Sigue minando") : s, oculto);
+                linha(a, y, i == sel, i < NGER_ANT ? i : 50 + (i - NGER_ANT), oculto ? "???" : NOME(GER[i]), oculto ? TR("Continue garimpando", "Sigue minando") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->ger[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 0, i);
