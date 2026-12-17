@@ -3,11 +3,13 @@
 #define GAME_H
 #include <stdint.h>
 
-#define NGER 8        /* geradores (producao automatica) */
+#define NGER_ANT 8    /* garimpos dos saves antigos */
+#define NGER 10        /* geradores (producao automatica) */
 #define NPOD 12       /* poderes (compra unica) */
 #define NPODC 6       /* poderes de cristal (nao somem no prestigio) */
 #define NPODL 6       /* poderes de lava */
 #define NPODW 6       /* poderes aquaticos */       /* poderes de lava */
+#define NPODX 3       /* melhorias novas de cada mundo */
 #define NPODA 6       /* poderes celestiais */
 #define ASTRO_ABRE 1e11 /* corais totais para liberar o Mundo Celestial */
 #define LAVA_ABRE 1e9
@@ -53,6 +55,7 @@ extern int g_idioma;
 extern const Gerador GER[NGER];
 extern const Gerador GERC[NGER];   /* maquinas do Mundo de Cristal */
 extern const Poder POD[NPOD];
+extern const Poder PODX[5][NPODX];
 extern const Poder PODC[NPODC];
 extern const Gerador GERL[NGER];
 extern const Gerador GERW[NGER]; /* maquinas de coral do Mundo Aquatico */   /* maquinas do Mundo de Lava */
@@ -67,6 +70,7 @@ typedef struct {
     double ouro, total_run, total_geral, cliques, criticos, pepitas, segundos;
     int ger[NGER];
     uint8_t pod[NPOD], conq[NCONQ];
+    uint8_t podx[5];          /* melhorias novas: um bit por melhoria, por mundo (gravado) */
     uint32_t barras, prestigios;
     uint8_t efeitos, vibracao, idioma;   /* idioma vai gravado junto com a vibracao (bit 1) */
     uint8_t musica;           /* gravado junto com os efeitos (bit 1 = desligada), assim saves antigos tocam musica */
@@ -133,6 +137,7 @@ int    jogo_comprar_gerador(Jogo *j, int i);
 int    jogo_lote(const Jogo *j, int mundo, int i, int n, double *custo);   /* quantas compraria (ate n) e o custo total */
 int    jogo_comprar_lote(Jogo *j, int mundo, int i, int n);                /* quantas comprou */
 int    jogo_comprar_poder(Jogo *j, int i);
+int    jogo_comprar_podx(Jogo *j, int i);      /* melhorias novas do mundo atual */
 int    jogo_cofre_aberto(const Jogo *j);
 double jogo_custo_macica(const Jogo *j);
 int    jogo_comprar_macica(Jogo *j);
@@ -208,11 +213,11 @@ uint32_t jogo_barras_ganhas(const Jogo *j);   /* quantas um prestigio daria agor
 int    jogo_prestigiar(Jogo *j);
 
 /* salvamento: formato fixo, big-endian, com soma de verificacao */
-#define SAVE_TAM_V1 (8 + 7 * 8 + NGER * 4 + NPOD + NCONQ_ANT + 4 + 4 + 2 + 4)   /* sem o cofre */
+#define SAVE_TAM_V1 (8 + 7 * 8 + NGER_ANT * 4 + NPOD + NCONQ_ANT + 4 + 4 + 2 + 4)   /* sem o cofre */
 #define SAVE_TAM_V2 (SAVE_TAM_V1 + 1)
-#define SAVE_TAM_V3 (SAVE_TAM_V2 + 2 * 8 + NGER * 4 + 1)   /* com o Mundo de Cristal */
+#define SAVE_TAM_V3 (SAVE_TAM_V2 + 2 * 8 + NGER_ANT * 4 + 1)   /* com o Mundo de Cristal */
 #define SAVE_TAM_V4 (SAVE_TAM_V3 + NPODC)               /* com os poderes de cristal */
-#define SAVE_TAM_V5 (SAVE_TAM_V4 + 2 * 8 + NGER * 4 + NPODL)   /* com o Mundo de Lava */
+#define SAVE_TAM_V5 (SAVE_TAM_V4 + 2 * 8 + NGER_ANT * 4 + NPODL)   /* com o Mundo de Lava */
 #define SAVE_TAM_V6 (SAVE_TAM_V5 + 8 + 2)                          /* com a hora e o ganho offline */
 #define SAVE_TAM_V7 (SAVE_TAM_V6 + 9)
 #define SAVE_TAM_V8 (SAVE_TAM_V7 + 3)
@@ -221,8 +226,10 @@ int    jogo_prestigiar(Jogo *j);
 #define SAVE_TAM_V11 (SAVE_TAM_V10 + 4 + 4 + 8 + 8)            /* com a Ascensao */
 #define SAVE_TAM_V12 (SAVE_TAM_V11 + 16 + (NCONQ - NCONQ_ANT))  /* com as conquistas novas */
 #define SAVE_TAM_V13 (SAVE_TAM_V12 + 4 + 4 + 4 + 1 + NTIPOS_MISSAO * 8 + 8)
-#define SAVE_TAM_V14 (SAVE_TAM_V13 + 16 + NGER * 4 + NPODW) /* Mundo Aquatico */   /* com as missoes diarias */
-#define SAVE_TAM (SAVE_TAM_V14 + 16 + NGER * 4 + NPODA)     /* Mundo Celestial */
+#define SAVE_TAM_V14 (SAVE_TAM_V13 + 16 + NGER_ANT * 4 + NPODW) /* Mundo Aquatico */   /* com as missoes diarias */
+#define SAVE_TAM_V15 (SAVE_TAM_V14 + 16 + NGER_ANT * 4 + NPODA)     /* Mundo Celestial */
+#define SAVE_TAM_V16 (SAVE_TAM_V15 + 5)
+#define SAVE_TAM (SAVE_TAM_V16 + 5 * (NGER - NGER_ANT) * 4)                          /* melhorias novas */
 void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM]);
 int  jogo_carregar(Jogo *j, const uint8_t *b, int n);   /* 1 se o arquivo vale */
 

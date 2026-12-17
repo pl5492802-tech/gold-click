@@ -363,7 +363,7 @@ static int mundo_atual;   /* copia de a->j.mundo para linhas() */
 
 static int linhas(int aba)
 {
-    return aba == ABA_GARIMPO ? NGER : aba == ABA_PODERES ? (mundo_atual == 2 ? NPODL : (mundo_atual == 3 || mundo_atual == 4) ? NPODC : mundo_atual ? NPODC : NPOD) : aba == ABA_CONQUISTAS ? NCONQ : aba == ABA_OFFLINE || aba == ABA_MISSOES ? 2 : 1;
+    return aba == ABA_GARIMPO ? NGER : aba == ABA_PODERES ? NPODX + (mundo_atual == 2 ? NPODL : (mundo_atual == 3 || mundo_atual == 4) ? NPODC : mundo_atual ? NPODC : NPOD) : aba == ABA_CONQUISTAS ? NCONQ : aba == ABA_OFFLINE || aba == ABA_MISSOES ? 2 : 1;
 }
 
 static void mover(App *a, int d)
@@ -666,9 +666,10 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
         if (a->aba == ABA_GARIMPO) {
             jogo_comprar_lote(&a->j, a->j.mundo, a->sel[ABA_GARIMPO], QTD_N[a->qtd]);
         }
-        if (a->aba == ABA_PODERES && a->sel[ABA_PODERES] >= (a->j.mundo == 2 ? NPODL : (a->j.mundo == 3 || a->j.mundo == 4) ? NPODC : a->j.mundo ? NPODC : NPOD)) a->sel[ABA_PODERES] = a->rolagem[ABA_PODERES] = 0;
+        if (a->aba == ABA_PODERES && a->sel[ABA_PODERES] >= NPODX + (a->j.mundo == 2 ? NPODL : (a->j.mundo == 3 || a->j.mundo == 4) ? NPODC : a->j.mundo ? NPODC : NPOD)) a->sel[ABA_PODERES] = a->rolagem[ABA_PODERES] = 0;
         if (a->aba == ABA_PODERES) {
-            if (a->j.mundo == 4) jogo_comprar_poda(&a->j, a->sel[ABA_PODERES]);
+            if (a->sel[ABA_PODERES] >= (a->j.mundo == 0 ? NPOD : NPODC)) jogo_comprar_podx(&a->j, a->sel[ABA_PODERES] - (a->j.mundo == 0 ? NPOD : NPODC));
+            else if (a->j.mundo == 4) jogo_comprar_poda(&a->j, a->sel[ABA_PODERES]);
             else if (a->j.mundo == 3) jogo_comprar_podw(&a->j, a->sel[ABA_PODERES]);
             else if (a->j.mundo == 2) jogo_comprar_podl(&a->j, a->sel[ABA_PODERES]);
             else if (a->j.mundo == 1) jogo_comprar_podc(&a->j, a->sel[ABA_PODERES]);
@@ -1318,7 +1319,7 @@ static void offline(const App *a, int sel)
                 snprintf(s, sizeof s, TR("Rende %d%% fora  >  %d%%", "Rinde %d%% fuera  >  %d%%"), jogo_afk_pct(j), jogo_afk_pct(&t));
             } else snprintf(s, sizeof s, TR("Rende %d%% fora (máximo)", "Rinde %d%% fuera (máximo)"), jogo_afk_pct(j));
         }
-        linha(a, y, i == sel, NGER + (i ? 9 : 5), i ? TR("Eficiência", "Eficiencia") : TR("Tempo máximo", "Tiempo máximo"), s, 0);
+        linha(a, y, i == sel, NGER_ANT + (i ? 9 : 5), i ? TR("Eficiência", "Eficiencia") : TR("Tempo máximo", "Tiempo máximo"), s, 0);
         if (c > 0) preco(y + 22, c, j->ouro >= c, 0);
         else txt(1204, y + 22, 20, 0xFF70E070, 2, TR("MÁXIMO", "MÁXIMO"));
     }
@@ -1594,8 +1595,16 @@ static void painel(const App *a)
                 if (GERA[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERA[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s,sizeof s,TR("+%s/s cada  -  %s","+%s/s c/u  -  %s"),n,DESC(GERA[i]));
                 if(txt_larg(17,s)>380)snprintf(s,sizeof s,TR("+%s/s cada","+%s/s c/u"),n);
-                linha(a,y,i==sel,-1,oculto?"???":NOME(GERA[i]),oculto?TR("Continue brilhando","Sigue brillando"):s,oculto); icone_item_mundo(4,i,624,y+6,56,a->t);
+                linha(a,y,i==sel,-1,oculto?"???":NOME(GERA[i]),oculto?TR("Continue brilhando","Sigue brillando"):s,oculto); icone_item_mundo(4,i < NGER_ANT ? i : i - 2,624,y+6,56,a->t);
                 snprintf(s,sizeof s,"x%d",j->gera[i]);txt(1204,y+38,20,0xFFFFFFFF,2,s);preco_lote(a,y,4,i);
+            } else if (a->aba == ABA_PODERES && i >= (j->mundo ? NPODC : NPOD)) {
+                int w = j->mundo, x = i - (w ? NPODC : NPOD);
+                double saldo = w == 4 ? j->astros : w == 3 ? j->corais : w == 2 ? j->magma : w ? j->cristal : j->ouro;
+                linha(a, y, i == sel, -1, NOME(PODX[w][x]), DESC(PODX[w][x]), 0);
+                if (w >= 3) icone_item_mundo(w, x, 624, y + 6, 56, a->t);
+                else caixa(634, y + 16, 36, 36, 18, w == 2 ? 0xFFFF7030 : w ? 0xFF60D0FF : 0xFFFFC818);
+                if (j->podx[w] >> x & 1) txt(1204, y + 22, 20, 0xFF70E070, 2, TR("ATIVO", "ACTIVO"));
+                else preco(y + 9, PODX[w][x].custo, saldo >= PODX[w][x].custo, w);
             } else if (a->aba == ABA_PODERES && j->mundo == 4) {
                 linha(a,y,i==sel,-1,NOME(PODA[i]),DESC(PODA[i]),0); icone_item_mundo(4,i,624,y+6,56,a->t);
                 if(j->poda[i])txt(1204,y+22,20,0xFF70E070,2,TR("ATIVO","ACTIVO"));else preco(y+9,PODA[i].custo,j->astros>=PODA[i].custo,4);
@@ -1605,7 +1614,7 @@ static void painel(const App *a)
                 if (GERW[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERW[i].producao); if (n[1] == '.') n[1] = ','; }
                 snprintf(s,sizeof s,TR("+%s/s cada  -  %s","+%s/s c/u  -  %s"),n,DESC(GERW[i]));
                 if(txt_larg(17,s)>380)snprintf(s,sizeof s,TR("+%s/s cada","+%s/s c/u"),n);
-                linha(a,y,i==sel,-1,oculto?"???":NOME(GERW[i]),oculto?TR("Continue cultivando","Sigue cultivando"):s,oculto); icone_item_mundo(3,i,624,y+6,56,a->t);
+                linha(a,y,i==sel,-1,oculto?"???":NOME(GERW[i]),oculto?TR("Continue cultivando","Sigue cultivando"):s,oculto); icone_item_mundo(3,i < NGER_ANT ? i : i - 2,624,y+6,56,a->t);
                 snprintf(s,sizeof s,"x%d",j->gerw[i]);txt(1204,y+38,20,0xFFFFFFFF,2,s);preco_lote(a,y,3,i);
             } else if (a->aba == ABA_GARIMPO && j->mundo == 2) {
                 int oculto = i > 0 && !j->gerl[i - 1] && !j->gerl[i] && jogo_magma_run(j) < GERL[i].custo * 0.5;
@@ -1613,7 +1622,7 @@ static void painel(const App *a)
                 if (GERL[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERL[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERL[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
-                linha(a, y, i == sel, 36 + i, oculto ? "???" : NOME(GERL[i]), oculto ? TR("Continue derretendo", "Sigue fundiendo") : s, oculto);
+                linha(a, y, i == sel, 36 + (i < NGER_ANT ? i : i - 2), oculto ? "???" : NOME(GERL[i]), oculto ? TR("Continue derretendo", "Sigue fundiendo") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->gerl[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 2, i);
@@ -1623,7 +1632,7 @@ static void painel(const App *a)
                 if (GERC[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERC[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERC[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
-                linha(a, y, i == sel, 22 + i, oculto ? "???" : NOME(GERC[i]), oculto ? TR("Continue lapidando", "Sigue tallando") : s, oculto);
+                linha(a, y, i == sel, 22 + (i < NGER_ANT ? i : i - 2), oculto ? "???" : NOME(GERC[i]), oculto ? TR("Continue lapidando", "Sigue tallando") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->gerc[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 1, i);
@@ -1634,7 +1643,7 @@ static void painel(const App *a)
                 if (GER[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GER[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GER[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
-                linha(a, y, i == sel, i, oculto ? "???" : NOME(GER[i]), oculto ? TR("Continue garimpando", "Sigue minando") : s, oculto);
+                linha(a, y, i == sel, i < NGER_ANT ? i : i - 2, oculto ? "???" : NOME(GER[i]), oculto ? TR("Continue garimpando", "Sigue minando") : s, oculto);
                 snprintf(s, sizeof s, "x%d", j->ger[i]);
                 txt(1204, y + 38, 20, 0xFFFFFFFF, 2, s);
                 preco_lote(a, y, 0, i);
@@ -1650,7 +1659,7 @@ static void painel(const App *a)
                 if (j->podc[i]) txt(1204, y + 22, 20, 0xFF70E070, 2, TR("ATIVO", "ACTIVO"));
                 else preco(y + 9, PODC[i].custo, j->cristal >= PODC[i].custo, 1);
             } else if (a->aba == ABA_PODERES) {
-                linha(a, y, i == sel, NGER + i, NOME(POD[i]), DESC(POD[i]), 0);
+                linha(a, y, i == sel, NGER_ANT + i, NOME(POD[i]), DESC(POD[i]), 0);
                 if (j->pod[i]) txt(1204, y + 22, 20, 0xFF70E070, 2, TR("ATIVO", "ACTIVO"));
                 else preco(y + 9, POD[i].custo, j->ouro >= POD[i].custo, 0);
             } else {
