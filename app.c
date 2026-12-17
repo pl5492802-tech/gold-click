@@ -2240,8 +2240,9 @@ static void tela_atualizacao(const App *a)
         char atual[48], nova[48];
         snprintf(atual, sizeof atual, "v%s", GOLD_CLICKER_VERSION);
         snprintf(nova, sizeof nova, "v%s", atualizador_versao());
-        txt(426, 270, 36, 0xFFFFFFFF, 1, atual);
-        txt(925, 270, 36, 0xFFFFFF35, 1, nova);
+        /* centro de cada quadro da arte (900x613 -> 1000x682 em 140,18): x = 140 + 219*1.111 e 140 + 681*1.111 */
+        txt(383, 254, 36, 0xFFFFFFFF, 1, atual);
+        txt(897, 254, 36, 0xFFFFFF35, 1, nova);
     } else if (u == ATU_BAIXANDO) {
         float p = atualizador_progresso();
         char linha[64];
