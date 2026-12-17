@@ -198,8 +198,8 @@ static void coral_icone(float t, float x, float y, float lado, float al)
 {
     /* Arte enviada: coral completo usado como clicador do Mundo Aquatico. */
     float pulso = 1.0f + 0.018f * sinf(t * 3.0f);
-    float w = lado * pulso;
-    spr(S_CORAL, x + (lado-w)*0.5f, y + (lado-w)*0.5f, w, w, alfa(0xFFFFFFFF, al));
+    float w = lado * pulso, h = w * 410.0f / 512.0f;   /* mantem a proporcao 512x410 do sprite */
+    spr(S_CORAL, x + (lado-w)*0.5f, y + (lado-h)*0.5f, w, h, alfa(0xFFFFFFFF, al));
 }
 
 /* Estrela de cinco pontas para o Mundo Celestial. */
@@ -868,6 +868,134 @@ static void fogo_frente(const App *a)
     }
 }
 
+/* Peixe de lado. dir = +1 nada para a direita, -1 para a esquerda: a cabeca (olho) fica sempre na frente e a cauda atras. */
+static void peixe(float t, float x, float y, float L, int dir, uint32_t cor, uint32_t cor2, float fase, float al)
+{
+    float h = L * 0.52f, cy = y + h * 0.5f;
+    float cauda_x = dir > 0 ? x + L * 0.10f : x + L * 0.90f;          /* base da cauda, na traseira */
+    float ponta = cauda_x - dir * L * 0.36f;                          /* a cauda aponta para tras */
+    float bate = sinf(t * 9.0f + fase) * L * 0.10f;
+    tri(cauda_x, cy, ponta, cy - L * 0.21f + bate, ponta, cy + L * 0.21f + bate, alfa(cor2, al));
+    tri(x + L * 0.32f, y + h * 0.10f, x + L * 0.48f, y - L * 0.17f, x + L * 0.70f, y + h * 0.10f, alfa(cor2, al));   /* nadadeira de cima */
+    spr(S_BOLA, x, y, L, h, alfa(cor, al));
+    spr(S_BOLA, x + L * 0.12f, y + h * 0.52f, L * 0.76f, h * 0.40f, alfa(0xFFFFFFFF, al * 0.28f));                    /* barriga clara */
+    float ex = dir > 0 ? x + L * 0.70f : x + L * 0.17f, es = L * 0.14f;
+    spr(S_BOLA, ex, y + h * 0.22f, es, es, alfa(0xFFFFFFFF, al));
+    spr(S_BOLA, ex + (dir > 0 ? es * 0.38f : es * 0.12f), y + h * 0.22f + es * 0.2f, es * 0.55f, es * 0.55f, alfa(0xFF06202E, al));
+}
+
+/* Agua-viva: sino que pulsa e tentaculos que balancam. */
+static void agua_viva(float t, float x, float y, float tam, float fase, uint32_t cor, float al)
+{
+    float p = 1.0f + 0.10f * sinf(t * 2.2f + fase);
+    float w = tam * p, h = tam * 0.62f / p;
+    spr(S_BRILHO, x - tam * 0.5f, y - tam * 0.45f, tam * 2.0f, tam * 1.6f, alfa(cor, al * 0.35f));
+    for (int k = 0; k < 5; k++) {
+        float bx = x + tam * (0.18f + k * 0.16f);
+        float sw = sinf(t * 1.6f + fase + k * 0.9f) * tam * 0.10f;
+        risco(bx, y + h * 0.55f, bx + sw, y + h * 0.55f + tam * 0.55f, 2.0f, alfa(cor, al * 0.55f));
+        risco(bx + sw, y + h * 0.55f + tam * 0.55f, bx - sw * 0.6f, y + h * 0.55f + tam * 0.95f, 1.5f, alfa(cor, al * 0.35f));
+    }
+    spr(S_BOLA, x + tam * 0.5f - w * 0.5f, y, w, h, alfa(cor, al));
+    spr(S_BOLA, x + tam * 0.5f - w * 0.32f, y + h * 0.12f, w * 0.64f, h * 0.45f, alfa(0xFFFFFFFF, al * 0.30f));
+}
+
+static void alga(float t, float x, float base, float altura, float esp, uint32_t cor, float fase, float al)
+{
+    float px = x, py = base;
+    for (int k = 1; k <= 5; k++) {
+        float u = k / 5.0f;
+        float nx = x + sinf(t * 0.9f + fase + u * 2.2f) * 20.0f * u;
+        float ny = base - altura * u;
+        risco(px, py, nx, ny, esp * (1.0f - 0.55f * u), alfa(cor, al));
+        px = nx; py = ny;
+    }
+}
+
+/* Cenario do Mundo Aquatico, em camadas: luz da superficie, recife distante, cardume, aguas-vivas, fundo do mar e bolhas. */
+static void fundo_aquatico(const App *a)
+{
+    float t = a->t;
+    /* superficie e raios de luz */
+    ret(0, 0, 1280, 46, 0x2860D8F0);
+    ret(0, 46, 1280, 26, 0x1460D8F0);
+    for (int i = 0; i < 9; i++) {
+        float x = 60 + i * 150.0f, d = sinf(t * 0.35f + i) * 26.0f;
+        risco(x, 0, x + d + 110, 520, 30, alfa(0xFF7FE6FF, 0.040f));
+        risco(x + 40, 0, x + d + 130, 430, 12, alfa(0xFFB8F4FF, 0.045f));
+    }
+    /* recife distante (silhuetas azuis) */
+    for (int i = 0; i < 7; i++) {
+        float x = -40 + i * 215.0f, h = 70 + (i * 37 % 60);
+        tri(x, 650, x + 70, 650 - h, x + 140, 650, 0x400A3C66);
+        tri(x + 80, 650, x + 135, 650 - h * 0.7f, x + 200, 650, 0x340A3C66);
+    }
+    /* peixes ao longe: cardume pequeno + peixes maiores, todos de frente para onde nadam */
+    for (int i = 0; i < 6; i++) {                       /* cardume (indo para a direita) */
+        float x = fmodf(t * 34.0f + i * 38.0f, 1500.0f) - 140.0f;
+        float y = 210 + (i % 3) * 22.0f + sinf(t * 1.6f + i * 0.7f) * 10.0f;
+        peixe(t, x, y, 22, +1, 0xFF69C9E8, 0xFF3C9CC4, i * 0.8f, 0.45f);
+    }
+    for (int i = 0; i < 5; i++) {                       /* cardume 2 (indo para a esquerda) */
+        float x = 1400.0f - fmodf(t * 28.0f + i * 40.0f + 300.0f, 1500.0f);
+        float y = 410 + (i % 3) * 20.0f + sinf(t * 1.3f + i) * 9.0f;
+        peixe(t, x, y, 20, -1, 0xFFB8E86A, 0xFF7BB844, i * 1.1f, 0.42f);
+    }
+    for (int i = 0; i < 4; i++) {                       /* peixes grandes, alternando o sentido */
+        int dir = (i % 2) ? -1 : +1;
+        float v = 22 + i * 6.0f, off = i * 380.0f;
+        float p = fmodf(t * v + off, 1600.0f);
+        float x = dir > 0 ? p - 160.0f : 1440.0f - p;
+        float y = 150 + i * 95.0f + sinf(t * 0.9f + i * 1.7f) * 18.0f;
+        static const uint32_t C1[4] = { 0xFFFF9A3C, 0xFF5CD2C8, 0xFFFFD25A, 0xFFE57BC8 };
+        static const uint32_t C2[4] = { 0xFFD2601C, 0xFF2E9C9A, 0xFFD49A24, 0xFFB04A9C };
+        peixe(t, x, y, 46 + (i % 2) * 14.0f, dir, C1[i], C2[i], i * 1.9f, 0.62f);
+    }
+    /* aguas-vivas */
+    agua_viva(t, 430, 150 + sinf(t * 0.5f) * 28.0f, 58, 0.0f, 0xFFE59AF2, 0.40f);
+    agua_viva(t, 760, 300 + sinf(t * 0.42f + 2.0f) * 34.0f, 44, 2.3f, 0xFF9AD8FF, 0.36f);
+    agua_viva(t, 90, 260 + sinf(t * 0.37f + 4.0f) * 26.0f, 36, 4.1f, 0xFFB8A0FF, 0.34f);
+    /* fundo do mar: areia, pedras, algas, corais, conchas e estrela-do-mar */
+    ret(0, 668, 1280, 52, 0xB0356E6E);
+    ret(0, 668, 1280, 7, 0x80A8E0C8);
+    for (int i = 0; i < 9; i++) {
+        float x = -30 + i * 150.0f + (i % 3) * 24.0f, w = 90 + (i % 4) * 26.0f;
+        spr(S_BOLA, x, 664, w, 34 + (i % 3) * 8.0f, 0xFF1D4F5C);
+        spr(S_BOLA, x + w * 0.15f, 666, w * 0.55f, 14, 0x40A8E0F0);
+    }
+    for (int i = 0; i < 14; i++) {
+        float x = (i < 7 ? 8.0f + i * 26.0f : 1090.0f + (i - 7) * 26.0f);
+        alga(t, x, 700, 120 + (i * 29 % 70), 8 + (i % 3) * 2.0f, (i % 2) ? 0xFF1FB488 : 0xFF159C79, i * 0.8f, 0.60f);
+    }
+    for (int i = 0; i < 5; i++)
+        alga(t, 330 + i * 130.0f, 704, 70 + (i * 17 % 40), 6, 0xFF2EC69A, 3.0f + i, 0.42f);
+    coral_icone(t, 18, 555, 104, 0.62f);
+    coral_icone(t + 1.4f, 505, 586, 84, 0.50f);
+    coral_icone(t + 2.1f, 1140, 575, 112, 0.58f);
+    /* estrela-do-mar */
+    for (int k = 0; k < 5; k++) {
+        float ang = k * 1.2566f + 0.3f, cx = 760, cy = 690;
+        risco(cx, cy, cx + cosf(ang) * 17, cy + sinf(ang) * 17, 7, 0xFFFF8A5C);
+    }
+    spr(S_BOLA, 754, 684, 12, 12, 0xFFFFB08A);
+    /* conchas */
+    spr(S_BOLA, 620, 692, 20, 14, 0xFFF4DCC8);
+    spr(S_BOLA, 626, 694, 8, 8, 0xFFE8B8A0);
+    spr(S_BOLA, 1010, 696, 16, 11, 0xFFF4DCC8);
+    /* bolhas e particulas */
+    for (int i = 0; i < 18; i++) {
+        float y = 650 - fmodf(t * (25 + i % 4 * 9) + i * 43, 600);
+        float x = (float)((i * 83) % 1240) + 20 + sinf(t * 0.9f + i) * 8;
+        float z = 3 + (i % 3) * 3;
+        spr(S_BOLA, x, y, z, z, alfa(0xFF9CEBFF, 0.30f + 0.38f * fabsf(sinf(t + i))));
+        spr(S_BOLA, x + z * 0.2f, y + z * 0.15f, z * 0.3f, z * 0.3f, alfa(0xFFFFFFFF, 0.55f));
+    }
+    for (int i = 0; i < 24; i++) {
+        float x = fmodf(i * 211.0f + t * (4 + i % 5), 1280.0f), y = 60 + (i * 97 % 560) + sinf(t * 0.6f + i) * 6;
+        spr(S_BRILHO, x, y, 7, 7, alfa(0xFFCFF6FF, 0.16f + 0.14f * sinf(t * 1.3f + i)));
+    }
+}
+
 static void fundo(const App *a)
 {
     int w = a->j.mundo;
@@ -881,33 +1009,7 @@ static void fundo(const App *a)
         ret(-80, i * 40.0f - (i == 0 ? 60 : 0), 1440, i == 0 ? 101 : i == 17 ? 100 : 41, 0xFF000000 | r << 16 | g << 8 | b);
     }
     if (w == 3) {
-        /* Fundo submarino: raios de luz, areia, algas e corais nas laterais. */
-        for (int i=0;i<8;i++) {
-            float x=80+i*165.0f, drift=sinf(a->t*0.35f+i)*24.0f;
-            risco(x,0,x+drift+70,430,25,alfa(0xFF70DFFF,0.045f));
-        }
-        ret(0,650,1280,70,0x704A796F);
-        for(int i=0;i<18;i++) {
-            float x=(i%2?24.0f:1240.0f)+(i/2)*2.0f;
-            float h=105+(i%5)*25;
-            risco(x,720,x+sinf(a->t*0.8f+i)*18,720-h,7+(i%3)*2,alfa(0xFF159C79,0.55f));
-        }
-        coral_icone(a->t,18,555,104,0.55f);
-        coral_icone(a->t+1.4f,505,586,84,0.42f);
-        coral_icone(a->t+2.1f,1140,575,112,0.50f);
-        for(int i=0;i<16;i++) {
-            float y=620-fmodf(a->t*(25+i%4*9)+i*43,570);
-            float x=(float)((i*83)%1240)+20;
-            float z=3+(i%3)*3;
-            spr(S_BOLA,x,y,z,z,alfa(0xFF9CEBFF,0.32f+0.38f*fabsf(sinf(a->t+i))));
-        }
-        /* Peixinhos ao longe. */
-        for(int i=0;i<5;i++) {
-            float x=fmodf(a->t*(26+i*4)+i*245.0f,1450.0f)-80.0f;
-            float y=170+i*76.0f+sinf(a->t*1.4f+i)*15.0f;
-            spr(S_BOLA,x,y,24,13,alfa(0xFF5CC9E8,0.42f));
-            tri(x+20,y+6,x+33,y,x+33,y+12,alfa(0xFF5CC9E8,0.42f));
-        }
+        fundo_aquatico(a);
     } else if (w == 4) {
         /* Reino celestial: ceu violeta, nuvens e uma ilha suspensa ao fundo. */
         for(int i=0;i<24;i++) {
@@ -1607,7 +1709,7 @@ static void painel(const App *a)
 static void tela_mapa(const App *a)
 {
     const Jogo *j=&a->j;
-    static const float cx[5]={142,388,640,883,1126};
+    static const float cx[5]={142,390,636,888,1141};
     int aberto[5];
     char l1[96],l2[160],n1[32],n2[32];
     for(int i=0;i<5;i++)aberto[i]=jogo_mundo_aberto(j,i);
@@ -1625,12 +1727,12 @@ static void tela_mapa(const App *a)
     /* O quinto mundo comeca em cinza e revela a estrela ao cumprir a meta. */
     if(aberto[4]) {
         /* substitui o miolo cinza e o texto ???? por uma medalha violeta desbloqueada */
-        spr(S_BRILHO,1026,258,200,200,0x70A97BFF);
-        spr(S_BOLA,1041,273,170,170,0xFF39306D);
-        spr(S_BOLA,1054,286,144,144,0xFF19152F);
-        estrela_icone(a->t,1071,303,110,1.0f);
-        caixa(1014,444,224,78,12,0xFF24172F);
-        txt(1126,475,18,0xFFE1CEFF,1,TR("MUNDO CELESTIAL","MUNDO CELESTIAL"));
+        spr(S_BRILHO,1041,258,200,200,0x70A97BFF);
+        spr(S_BOLA,1056,273,170,170,0xFF39306D);
+        spr(S_BOLA,1069,286,144,144,0xFF19152F);
+        estrela_icone(a->t,1086,303,110,1.0f);
+        caixa(1029,444,224,78,12,0xFF24172F);
+        txt(1141,475,18,0xFFE1CEFF,1,TR("MUNDO CELESTIAL","MUNDO CELESTIAL"));
     }
     /* realce da selecao */
     if(a->mapa_sel>=0 && a->mapa_sel<5) {

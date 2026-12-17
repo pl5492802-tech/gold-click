@@ -306,7 +306,7 @@ def moeda_clara():
 sprites = []
 branco = Image.new('RGBA', (8, 8), (255, 255, 255, 255))
 for nome, im in [('BRANCO', branco), ('MOEDA', moeda()), ('RAIOS', raios()), ('BRILHO', radial(128, 1.6)),
-                 ('PEPITA', pepita()), ('BOLA', bolinha()), ('CAIXA', caixa()), ('MAO', mao()), ('MOEDA_CLARA', moeda_clara()), ('CATAVENTO', Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'catavento.png')).convert('RGBA')), ('CORAL', Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'coral_clicador.png')).convert('RGBA'))]:
+                 ('PEPITA', pepita()), ('BOLA', bolinha()), ('CAIXA', caixa()), ('MAO', mao()), ('MOEDA_CLARA', moeda_clara()), ('CATAVENTO', Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'catavento.png')).convert('RGBA')), ('CORAL', Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'coral_clicador.png')).convert('RGBA').resize((512, 410), Image.LANCZOS))]:
     sprites.append((nome, im))
 for i, f in enumerate(ICONES):
     sprites.append(('ICONE%d' % i, icone(f)))
@@ -318,7 +318,10 @@ MAPA = ['FUNDO', 'OURO', 'CRISTAL', 'LAVA', 'CRISTAL_X', 'LAVA_X', 'PLACA1', 'PL
         'PAUSA_TOPO', 'PAUSA_LINHA', 'PAUSA_LINHA_SEL', 'PAUSA_PAINEL', 'PAUSA_BARRA'] + ['PAUSA_I%d' % i for i in range(9)] + ['ATUALIZACAO']
 import os
 for n in MAPA:
-    sprites.append(('MAPA_' + n, Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'mapa_%s.png' % n.lower())).convert('RGBA')))
+    _im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arte', 'mapa_%s.png' % n.lower())).convert('RGBA')
+    if _im.width > 1024:   # o atlas tem 1024 de largura: maior que isso vira listras (clamp da GPU)
+        _im = _im.resize((1024, round(_im.height * 1024 / _im.width)), Image.LANCZOS)
+    sprites.append(('MAPA_' + n, _im))
 
 CHARS = [chr(c) for c in range(32, 127)] + list('ÁÀÂÃÉÊÍÓÔÕÚÇáàâãéêíóôõúçÑñ¡¿Üüºª')
 TAMS = (22, 46)
