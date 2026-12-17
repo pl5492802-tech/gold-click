@@ -8,6 +8,8 @@
 #define NPODC 6       /* poderes de cristal (nao somem no prestigio) */
 #define NPODL 6       /* poderes de lava */
 #define NPODW 6       /* poderes aquaticos */       /* poderes de lava */
+#define NPODA 6       /* poderes celestiais */
+#define ASTRO_ABRE 1e11 /* corais totais para liberar o Mundo Celestial */
 #define LAVA_ABRE 1e9
 #define AQUA_ABRE 1e12 /* magma total para liberar o Mundo Aquatico */
 #define NCONQ_ANT 15  /* conquistas dos saves antigos (formato v1) */
@@ -56,6 +58,8 @@ extern const Gerador GERL[NGER];
 extern const Gerador GERW[NGER]; /* maquinas de coral do Mundo Aquatico */   /* maquinas do Mundo de Lava */
 extern const Poder PODL[NPODL];
 extern const Poder PODW[NPODW];
+extern const Gerador GERA[NGER];   /* maquinas do Mundo Celestial */
+extern const Poder PODA[NPODA];
 extern const Conquista CONQ[NCONQ];
 
 typedef struct {
@@ -75,6 +79,9 @@ typedef struct {
     double corais, corais_total;   /* Mundo Aquatico: economia independente */
     int gerw[NGER];
     uint8_t podw[NPODW];
+    double astros, astros_total;   /* Mundo Celestial: economia independente */
+    int gera[NGER];
+    uint8_t poda[NPODA];
     int gerl[NGER];
     uint8_t podl[NPODL];
     int64_t visto;            /* ultima hora (UTC, s) vista pelo jogo; nunca anda para tras */
@@ -157,6 +164,12 @@ double jogo_custo_gerw(const Jogo *j, int i);
 int    jogo_comprar_gerw(Jogo *j, int i);
 int    jogo_comprar_podw(Jogo *j, int i);
 int    jogo_aqua_aberto(const Jogo *j);
+double jogo_astro_por_segundo(const Jogo *j);
+double jogo_astro_por_clique(const Jogo *j);
+double jogo_custo_gera(const Jogo *j, int i);
+int    jogo_comprar_gera(Jogo *j, int i);
+int    jogo_comprar_poda(Jogo *j, int i);
+int    jogo_astro_aberto(const Jogo *j);
 double jogo_bonus_calor(const Jogo *j);         /* x1,0 a x1,5: calor da lava na producao de lava */
 double jogo_bonus_lava(const Jogo *j);          /* multiplicador que a lava da no cristal */              /* 0 se o mundo de cristal ainda esta trancado */
 /* ganho offline */
@@ -206,7 +219,8 @@ int    jogo_prestigiar(Jogo *j);
 #define SAVE_TAM_V11 (SAVE_TAM_V10 + 4 + 4 + 8 + 8)            /* com a Ascensao */
 #define SAVE_TAM_V12 (SAVE_TAM_V11 + 16 + (NCONQ - NCONQ_ANT))  /* com as conquistas novas */
 #define SAVE_TAM_V13 (SAVE_TAM_V12 + 4 + 4 + 4 + 1 + NTIPOS_MISSAO * 8 + 8)
-#define SAVE_TAM (SAVE_TAM_V13 + 16 + NGER * 4 + NPODW) /* Mundo Aquatico */   /* com as missoes diarias */
+#define SAVE_TAM_V14 (SAVE_TAM_V13 + 16 + NGER * 4 + NPODW) /* Mundo Aquatico */   /* com as missoes diarias */
+#define SAVE_TAM (SAVE_TAM_V14 + 16 + NGER * 4 + NPODA)     /* Mundo Celestial */
 void jogo_serializar(const Jogo *j, uint8_t b[SAVE_TAM]);
 int  jogo_carregar(Jogo *j, const uint8_t *b, int n);   /* 1 se o arquivo vale */
 
