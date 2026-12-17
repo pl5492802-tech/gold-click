@@ -281,7 +281,7 @@ static int copiar_arquivo(const char *origem, const char *destino)
     if(!a)return 0;
     FILE *b=fopen(destino,"wb");
     if(!b){fclose(a);return 0;}
-    unsigned char bloco[16384];size_t n;int ok=1;
+    static unsigned char bloco[256 * 1024];size_t n;int ok=1;
     while((n=fread(bloco,1,sizeof bloco,a))>0)if(fwrite(bloco,1,n,b)!=n){ok=0;break;}
     if(ferror(a))ok=0;
     if(fclose(a)!=0)ok=0;

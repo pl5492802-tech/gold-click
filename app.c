@@ -1591,7 +1591,7 @@ static void painel(const App *a)
             if (a->aba == ABA_GARIMPO && j->mundo == 4) {
                 int oculto=i>0&&!j->gera[i-1]&&!j->gera[i]&&j->astros_total<GERA[i].custo*0.5;
                 formatar(GERA[i].producao,n,sizeof n);
-                if (GERA[i].producao < 1) snprintf(n, sizeof n, "0,2");
+                if (GERA[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERA[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s,sizeof s,TR("+%s/s cada  -  %s","+%s/s c/u  -  %s"),n,DESC(GERA[i]));
                 if(txt_larg(17,s)>380)snprintf(s,sizeof s,TR("+%s/s cada","+%s/s c/u"),n);
                 linha(a,y,i==sel,-1,oculto?"???":NOME(GERA[i]),oculto?TR("Continue brilhando","Sigue brillando"):s,oculto); icone_item_mundo(4,i,624,y+6,56,a->t);
@@ -1602,6 +1602,7 @@ static void painel(const App *a)
             } else if (a->aba == ABA_GARIMPO && j->mundo == 3) {
                 int oculto=i>0&&!j->gerw[i-1]&&!j->gerw[i]&&j->corais_total<GERW[i].custo*0.5;
                 formatar(GERW[i].producao,n,sizeof n);
+                if (GERW[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERW[i].producao); if (n[1] == '.') n[1] = ','; }
                 snprintf(s,sizeof s,TR("+%s/s cada  -  %s","+%s/s c/u  -  %s"),n,DESC(GERW[i]));
                 if(txt_larg(17,s)>380)snprintf(s,sizeof s,TR("+%s/s cada","+%s/s c/u"),n);
                 linha(a,y,i==sel,-1,oculto?"???":NOME(GERW[i]),oculto?TR("Continue cultivando","Sigue cultivando"):s,oculto); icone_item_mundo(3,i,624,y+6,56,a->t);
@@ -1609,7 +1610,7 @@ static void painel(const App *a)
             } else if (a->aba == ABA_GARIMPO && j->mundo == 2) {
                 int oculto = i > 0 && !j->gerl[i - 1] && !j->gerl[i] && jogo_magma_run(j) < GERL[i].custo * 0.5;
                 formatar(GERL[i].producao, n, sizeof n);
-                if (GERL[i].producao < 1) snprintf(n, sizeof n, "0,2");
+                if (GERL[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERL[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERL[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
                 linha(a, y, i == sel, 36 + i, oculto ? "???" : NOME(GERL[i]), oculto ? TR("Continue derretendo", "Sigue fundiendo") : s, oculto);
@@ -1619,7 +1620,7 @@ static void painel(const App *a)
             } else if (a->aba == ABA_GARIMPO && j->mundo) {
                 int oculto = i > 0 && !j->gerc[i - 1] && !j->gerc[i] && jogo_cristal_run(j) < GERC[i].custo * 0.5;
                 formatar(GERC[i].producao, n, sizeof n);
-                if (GERC[i].producao < 1) snprintf(n, sizeof n, "0,2");
+                if (GERC[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GERC[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GERC[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
                 linha(a, y, i == sel, 22 + i, oculto ? "???" : NOME(GERC[i]), oculto ? TR("Continue lapidando", "Sigue tallando") : s, oculto);
@@ -1630,7 +1631,7 @@ static void painel(const App *a)
                 /* so aparece o nome depois que o anterior foi comprado */
                 int oculto = i > 0 && !j->ger[i - 1] && !j->ger[i] && j->total_run < GER[i].custo * 0.5;
                 formatar(GER[i].producao, n, sizeof n);
-                if (GER[i].producao < 1) snprintf(n, sizeof n, "0,2");
+                if (GER[i].producao < 1) { snprintf(n, sizeof n, "%.2g", GER[i].producao); if (n[1] == '.') n[1] = ','; };
                 snprintf(s, sizeof s, TR("+%s/s cada  -  %s", "+%s/s c/u  -  %s"), n, DESC(GER[i]));
                 if (txt_larg(17, s) > 380) snprintf(s, sizeof s, TR("+%s/s cada", "+%s/s c/u"), n);
                 linha(a, y, i == sel, i, oculto ? "???" : NOME(GER[i]), oculto ? TR("Continue garimpando", "Sigue minando") : s, oculto);

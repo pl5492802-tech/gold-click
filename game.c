@@ -17,14 +17,14 @@ const Gerador GER[NGER] = {
 };
 
 const Gerador GERC[NGER] = {
-    { "Martelinho",          "Lasca cristais da parede",        15,     0.2, "Martillito", "Saca astillas de cristal" },
-    { "Lapidador",           "Corta cristais brutos",           100,    1, "Tallador", "Corta cristales en bruto" },
-    { "Caverna de Quartzo",  "Paredes cobertas de quartzo",     1100,   8, "Cueva de Cuarzo", "Paredes cubiertas de cuarzo" },
-    { "Broca de Gelo",       "Fura o gelo atrás de cristais",   12000,  47, "Taladro de Hielo", "Perfora el hielo buscando cristales" },
-    { "Geodo Gigante",       "Uma pedra oca cheia de brilho",   130000, 260, "Geoda Gigante", "Una piedra hueca llena de brillo" },
-    { "Forja Prismática",    "Funde luz em cristal",            1.8e6,  1400, "Forja Prismática", "Funde luz en cristal" },
-    { "Jardim de Cristal",   "Cristais que crescem sozinhos",   3.3e7,  7800, "Jardín de Cristal", "Cristales que crecen solos" },
-    { "Coração do Cristal",  "A fonte de todo cristal",         6e8,    44000, "Corazón del Cristal", "La fuente de todo cristal" },
+    { "Martelinho",          "Lasca cristais da parede", 20, 0.3, "Martillito", "Saca astillas de cristal" },
+    { "Lapidador",           "Corta cristais brutos", 140, 1.5, "Tallador", "Corta cristales en bruto" },
+    { "Caverna de Quartzo",  "Paredes cobertas de quartzo", 1500, 11, "Cueva de Cuarzo", "Paredes cubiertas de cuarzo" },
+    { "Broca de Gelo",       "Fura o gelo atrás de cristais", 16500, 65, "Taladro de Hielo", "Perfora el hielo buscando cristales" },
+    { "Geodo Gigante",       "Uma pedra oca cheia de brilho", 180000, 360, "Geoda Gigante", "Una piedra hueca llena de brillo" },
+    { "Forja Prismática",    "Funde luz em cristal", 2.5e6, 2000, "Forja Prismática", "Funde luz en cristal" },
+    { "Jardim de Cristal",   "Cristais que crescem sozinhos", 4.6e7, 11000, "Jardín de Cristal", "Cristales que crecen solos" },
+    { "Coração do Cristal",  "A fonte de todo cristal", 8.4e8, 63000, "Corazón del Cristal", "La fuente de todo cristal" },
 };
 
 const Poder PODC[NPODC] = {
@@ -37,26 +37,26 @@ const Poder PODC[NPODC] = {
 };
 
 const Gerador GERL[NGER] = {
-    { "Balde de Pedra",       "Recolhe lava que escorre",        15,     0.2, "Cubo de Piedra", "Recoge la lava que gotea" },
-    { "Coletor de Lava",      "Puxa lava das rachaduras",        100,    1, "Colector de Lava", "Saca lava de las grietas" },
-    { "Rio de Fogo",          "Um rio inteiro de magma",         1100,   8, "Río de Fuego", "Un río entero de magma" },
-    { "Fornalha",             "Derrete rocha sem parar",         12000,  47, "Horno", "Funde roca sin parar" },
-    { "Gêiser",               "Jatos de magma do chão",          130000, 260, "Géiser", "Chorros de magma del suelo" },
-    { "Dragão Adormecido",    "Ronca e cospe fogo",              1.8e6,  1400, "Dragón Dormido", "Ronca y escupe fuego" },
-    { "Caldeirão Vulcânico",  "Ferve o coração da montanha",     3.3e7,  7800, "Caldero Volcánico", "Hierve el corazón de la montaña" },
-    { "Coração do Vulcão",    "A fonte de todo magma",           6e8,    44000, "Corazón del Volcán", "La fuente de todo el magma" },
+    { "Balde de Pedra",       "Recolhe lava que escorre", 30, 0.4, "Cubo de Piedra", "Recoge la lava que gotea" },
+    { "Coletor de Lava",      "Puxa lava das rachaduras", 210, 2, "Colector de Lava", "Saca lava de las grietas" },
+    { "Rio de Fogo",          "Um rio inteiro de magma", 2300, 17, "Río de Fuego", "Un río entero de magma" },
+    { "Fornalha",             "Derrete rocha sem parar", 25000, 95, "Horno", "Funde roca sin parar" },
+    { "Gêiser",               "Jatos de magma do chão", 270000, 540, "Géiser", "Chorros de magma del suelo" },
+    { "Dragão Adormecido",    "Ronca e cospe fogo", 3.8e6, 2900, "Dragón Dormido", "Ronca y escupe fuego" },
+    { "Caldeirão Vulcânico",  "Ferve o coração da montanha", 7e7, 16500, "Caldero Volcánico", "Hierve el corazón de la montaña" },
+    { "Coração do Vulcão",    "A fonte de todo magma", 1.25e9, 92000, "Corazón del Volcán", "La fuente de todo el magma" },
 };
 
 
 const Gerador GERW[NGER] = {
-    { "Coral Pequeno", "Um coral cresce lentamente", 15, 0.2, "Coral Pequeno", "Un coral crece lentamente" },
-    { "Jardim de Algas", "Algas protegem novos corais", 100, 1, "Jardín de Algas", "Las algas protegen nuevos corales" },
-    { "Recife Vivo", "Um recife produz corais", 1100, 8, "Arrecife Vivo", "Un arrecife produce corales" },
-    { "Fazenda de Corais", "Cultivo submarino de corais", 12000, 47, "Granja de Corales", "Cultivo submarino de corales" },
-    { "Caverna Marinha", "Corais raros nas cavernas", 130000, 260, "Cueva Marina", "Corales raros en cuevas" },
-    { "Santuário Abissal", "Um santuário cheio de vida", 1.8e6, 1400, "Santuario Abisal", "Un santuario lleno de vida" },
-    { "Cidade Submersa", "A cidade cultiva corais", 3.3e7, 7800, "Ciudad Sumergida", "La ciudad cultiva corales" },
-    { "Coração do Oceano", "A fonte de todos os corais", 6e8, 44000, "Corazón del Océano", "La fuente de todos los corales" },
+    { "Coral Pequeno", "Um coral cresce lentamente", 10, 0.15, "Coral Pequeno", "Un coral crece lentamente" },
+    { "Jardim de Algas", "Algas protegem novos corais", 70, 0.7, "Jardín de Algas", "Las algas protegen nuevos corales" },
+    { "Recife Vivo", "Um recife produz corais", 770, 5.5, "Arrecife Vivo", "Un arrecife produce corales" },
+    { "Fazenda de Corais", "Cultivo submarino de corais", 8400, 33, "Granja de Corales", "Cultivo submarino de corales" },
+    { "Caverna Marinha", "Corais raros nas cavernas", 91000, 180, "Cueva Marina", "Corales raros en cuevas" },
+    { "Santuário Abissal", "Um santuário cheio de vida", 1.25e6, 980, "Santuario Abisal", "Un santuario lleno de vida" },
+    { "Cidade Submersa", "A cidade cultiva corais", 2.3e7, 5500, "Ciudad Sumergida", "La ciudad cultiva corales" },
+    { "Coração do Oceano", "A fonte de todos os corais", 4.2e8, 31000, "Corazón del Océano", "La fuente de todos los corales" },
 };
 
 const Poder PODW[NPODW] = {
@@ -69,14 +69,14 @@ const Poder PODW[NPODW] = {
 };
 
 const Gerador GERA[NGER] = {
-    { "Poeira Estelar", "Grãos de luz flutuando no vazio", 15, 0.2, "Polvo Estelar", "Granos de luz flotando en el vacío" },
-    { "Cometa", "Um cometa deixa um rastro de estrelas", 100, 1, "Cometa", "Un cometa deja un rastro de estrellas" },
-    { "Estrela Anã", "Uma pequena estrela que nunca apaga", 1100, 8, "Estrella Enana", "Una pequeña estrella que nunca se apaga" },
-    { "Nebulosa", "Berçário de novas estrelas", 12000, 47, "Nebulosa", "Cuna de nuevas estrellas" },
-    { "Constelação", "Desenhos de luz no céu", 130000, 260, "Constelación", "Dibujos de luz en el cielo" },
-    { "Buraco Negro", "Dobra o espaço e a luz", 1.8e6, 1400, "Agujero Negro", "Dobla el espacio y la luz" },
-    { "Galáxia", "Bilhões de estrelas girando", 3.3e7, 7800, "Galaxia", "Miles de millones de estrellas girando" },
-    { "Coração do Cosmos", "A fonte de todas as estrelas", 6e8, 44000, "Corazón del Cosmos", "La fuente de todas las estrellas" },
+    { "Poeira Estelar", "Grãos de luz flutuando no vazio", 45, 0.6, "Polvo Estelar", "Granos de luz flotando en el vacío" },
+    { "Cometa", "Um cometa deixa um rastro de estrelas", 300, 3, "Cometa", "Un cometa deja un rastro de estrellas" },
+    { "Estrela Anã", "Uma pequena estrela que nunca apaga", 3300, 25, "Estrella Enana", "Una pequeña estrella que nunca se apaga" },
+    { "Nebulosa", "Berçário de novas estrelas", 36000, 140, "Nebulosa", "Cuna de nuevas estrellas" },
+    { "Constelação", "Desenhos de luz no céu", 390000, 780, "Constelación", "Dibujos de luz en el cielo" },
+    { "Buraco Negro", "Dobra o espaço e a luz", 5.4e6, 4200, "Agujero Negro", "Dobla el espacio y la luz" },
+    { "Galáxia", "Bilhões de estrelas girando", 1e8, 23000, "Galaxia", "Miles de millones de estrellas girando" },
+    { "Coração do Cosmos", "A fonte de todas as estrelas", 1.8e9, 130000, "Corazón del Cosmos", "La fuente de todas las estrellas" },
 };
 
 const Poder PODA[NPODA] = {

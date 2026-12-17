@@ -111,11 +111,26 @@ static void vibrar(uint16_t forca)
     XamInputSetState(0, 0, &v);
 }
 
+/* tela preta limpa: o primeiro resolve limpa a EDRAM, o segundo copia o preto */
+static void tela_preta(uint32_t largura, uint32_t altura)
+{
+    for (int i = 0; i < 2; i++) {
+        uint32_t endereco;
+        if (!NT_SUCCESS(xsdk_present_begin(&endereco, 5000))) return;
+        xsdk_gpu_set_target(largura, altura);
+        xsdk_gpu_resolve(endereco, largura, altura, 0xFF000000);
+        xsdk_gpu_resolve(endereco, largura, altura, 0xFF000000);
+        xsdk_present_end();
+    }
+    (void)xsdk_gpu_wait(xsdk_gpu_fence(), 1000);
+}
+
 int main(void)
 {
     uint32_t largura = 0, altura = 0;
     if (!NT_SUCCESS(xsdk_gpu_open())) return 1;
     if (!NT_SUCCESS(xsdk_present_open(XSDK_DISPLAY_720P, 2, 1, &largura, &altura))) return 1;
+    tela_preta(largura, altura);
     if (!gfx_abrir()) {
         xsdk_log_write("gold: falha ao carregar os graficos");
         return 1;
@@ -123,6 +138,9 @@ int main(void)
     int acabou_de_atualizar = atualizador_limpar_pos_instalacao();
     app_iniciar(&app, (uint32_t)xsdk_gpu_clock() | 1u);
     if (acabou_de_atualizar) {
+        app.intro_t = 0;          /* reabre direto no lobby, sem a abertura */
+        app.lobby = 1;
+        app.lobby_sel = 0;
         snprintf(app.aviso, sizeof app.aviso, "%s", "JOGO ATUALIZADO!");
         snprintf(app.aviso2, sizeof app.aviso2, "%s", "Voce esta usando a nova versao.");
         app.aviso_t = 5.0f;
@@ -158,7 +176,11 @@ int main(void)
         if (app.update_reabrir) {
             app.update_reabrir = 0;
             if (slot_ativo >= 0) gravar(); /* preserva o save antes de reiniciar */
+            vibrar(0);
+            som_fechar();             /* para o audio antes de trocar de XEX */
+            tela_preta(largura, altura);
             if (!atualizador_reabrir()) {
+                som_abrir();
                 app.update_oculto = 0;
                 xsdk_log_write("gold: falha ao trocar o XEX; backup preservado quando possivel");
             }
