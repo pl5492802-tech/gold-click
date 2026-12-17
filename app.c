@@ -568,11 +568,15 @@ static void config_passo(App *a, unsigned novo)
     a->gravar = 1;
 }
 
-/* lobby: Jogar, Ranking, Configuracoes, Sair */
+/* lobby: Jogar, Ranking, Configuracoes, Creditos, Sair */
 static void lobby_passo(App *a, unsigned novo, float dt)
 {
     if (a->pausa) {
         pausa(a, novo);
+        return;
+    }
+    if (a->creditos) {                   /* tela Creditos: qualquer botao de voltar fecha */
+        if (novo & (C_A | C_B | C_BACK | C_START)) { a->creditos = 0; a->eventos |= EV_CLIQUE; }
         return;
     }
     if (a->config) { config_passo(a, novo); return; }
@@ -591,14 +595,15 @@ static void lobby_passo(App *a, unsigned novo, float dt)
         if (!a->mapa && (novo & C_A) && (a->j.mundo != antes || a->mapa_sel == a->j.mundo)) a->lobby = 0;
         return;
     }
-    if (novo & C_CIMA) a->lobby_sel = (a->lobby_sel + 3) % 4;
-    if (novo & C_BAIXO) a->lobby_sel = (a->lobby_sel + 1) % 4;
+    if (novo & C_CIMA) a->lobby_sel = (a->lobby_sel + 4) % 5;
+    if (novo & C_BAIXO) a->lobby_sel = (a->lobby_sel + 1) % 5;
     if ((novo & C_A) && a->lobby_sel == 1) novo = (novo & ~(unsigned)C_A) | C_Y;   /* botao Ranking = Y */
     if (novo & C_Y) { abrir_ranking(a); return; }   /* ranking mundial */
     if (!(novo & C_A)) return;
     a->eventos |= EV_CLIQUE;
     if (a->lobby_sel == 0) { a->tela_saves = 1; a->save_sel = 0; }
     else if (a->lobby_sel == 2) { a->config = 1; a->config_sel = 0; }
+    else if (a->lobby_sel == 3) a->creditos = 1;
     else { a->gravar = 1; a->sair = 1; }
 }
 
@@ -2130,9 +2135,9 @@ static void tela_ranking(const App *a)
         static const char *const TOT[4][2] = { { "Cristal Total", "Cristal Total" }, { "Lava Total", "Lava Total" }, { "Coral Total", "Coral Total" }, { "Estrelas", "Estrellas" } };
         static const char *const SEU[4][2] = { { "Seu Cristal:", "Tu Cristal:" }, { "Sua Lava:", "Tu Lava:" }, { "Seu Coral:", "Tu Coral:" }, { "Suas Estrelas:", "Tus Estrellas:" } };
         int w = a->rank_mundo - 1;
-        caixa(872, 162, 240, 34, 4, 0xFFFFC818);
+        caixa(868, 151, 250, 50, 4, 0xFFFED102);
         sombra(990, 164, 26, 0xFFFFFFFF, 1, TR(TOT[w][0], TOT[w][1]));
-        caixa(660, 594, 190, 34, 4, 0xFFF8A810);
+        caixa(654, 583, 206, 52, 4, 0xFFF7A108);
         sombra(755, 596, w == 3 ? 22 : 26, 0xFFFFFFFF, 1, TR(SEU[w][0], SEU[w][1]));
         static const float IY[6] = { 254, 333, 402, 469, 530, 609 };
         for (int i = 0; i < 6; i++) {
@@ -2202,13 +2207,33 @@ static void tela_ranking(const App *a)
     if (!a->rank_eu[0]) txt(x, 680, 16, 0xFFC8BCAC, 0, TR("Entre num perfil do Xbox para aparecer", "Inicia sesión en un perfil para aparecer"));
 }
 
+/* tela Creditos aberta pelo botao do lobby: o mesmo quadro final da abertura */
+static void tela_creditos_lobby(const App *a)
+{
+    const uint32_t BORDA = 0xFFE6B422, PRETO = 0xFF050505, OPACO = 0xFFFFFFFF;
+    float pulo = 1 + 0.03f * sinf(a->t * 3);
+    fundo_creditos(1);
+    risco(140, 180, 350, 180, 5, BORDA);
+    risco(930, 180, 1140, 180, 5, BORDA);
+    hexa(640, 180, 440, 66, 34, PRETO, BORDA, 4);
+    sombra(640, 180 - 16, 34, OURO_TXT, 1, TR("CRÉDITOS", "CRÉDITOS"));
+    sombra(640, 262, 44, OPACO, 1, "Created by");
+    hexa(640, 385, 900, 112, 60, PRETO, BORDA, 4);
+    sombra(640, 385 - 64 * pulo * 0.62f, 64 * pulo, OURO_TXT, 1, "reddit: pllucas5532");
+    risco(140, 505, 380, 505, 5, BORDA);
+    risco(900, 505, 1140, 505, 5, BORDA);
+    hexa(640, 505, 410, 58, 30, PRETO, BORDA, 4);
+    sombra(640, 505 - 15, 30, OURO_TXT, 1, "GOLD CLICKER");
+    botao(560, 640, "B", 0xFFB84040, TR("Voltar", "Volver"), 0);
+}
+
 static void tela_lobby(const App *a)
 {
     const Jogo *j = &a->j;
     char s[96], n[32];
     float t = a->t, pulso = 0.5f + 0.5f * sinf(t * 2.5f);
     /* a arte do lobby (arte/mapa_lobby_fundo.png) ja traz titulo, moeda, botoes e dicas */
-    static const float BY[4][2] = { { 302, 375 }, { 392, 459 }, { 472, 540 }, { 552, 620 } };
+    static const float BY[5][2] = { { 302, 375 }, { 392, 459 }, { 472, 540 }, { 552, 620 }, { 632, 700 } };
     const float BX0 = 683, BX1 = 1122;
     spr(S_MAPA_LOBBY_FUNDO, 0, 0, 1280, 720, 0xFFFFFFFF);
     /* brilho pulsando atras da moeda */
@@ -2234,7 +2259,7 @@ static void tela_lobby(const App *a)
 
     /* botao escolhido: brilho dourado e moedinhas dos dois lados */
     int sel = a->lobby_sel;
-    if (sel >= 0 && sel < 4) {
+    if (sel >= 0 && sel < 5) {
         float y0 = BY[sel][0], h = BY[sel][1] - BY[sel][0], cy = y0 + h / 2;
         spr(S_BRILHO, BX0 - 40, y0 - 34, BX1 - BX0 + 80, h + 68, alfa(0xFFFFC040, 0.30f + 0.22f * pulso));
         float b = 6 * pulso;
@@ -2243,9 +2268,8 @@ static void tela_lobby(const App *a)
     }
     formatar(j->total_geral, n, sizeof n);
     snprintf(s, sizeof s, TR("Ouro total: %s   Prestígios: %u", "Oro total: %s   Prestigios: %u"), n, (unsigned)j->prestigios);
-    txt(902, 632, 17, 0xE0F4E8D0, 1, s);
-    sombra(1262, 676, 22, 0xFFE6B422, 2, "Created by reddit: pllucas5532");
-    botao(1010, 24, "Y", 0xFFC99A10, TR("Ranking", "Ranking"), 0);
+    txt(335, 640, 17, 0xE0F4E8D0, 1, s);
+    sombra(20, 688, 22, 0xFFE6B422, 0, "Created by reddit: pllucas5532");
 }
 
 static void interruptor(float x, float y, int on)
@@ -2320,6 +2344,7 @@ void app_desenhar(const App *a)
     if (a->intro_t > 0) { tela_creditos(a); return; }
     if (a->lobby) {
         if (a->tela_saves) tela_saves(a);
+        else if (a->creditos) tela_creditos_lobby(a);
         else if (a->config) tela_config(a);
         else if (a->mapa) tela_mapa(a);
         else tela_lobby(a);

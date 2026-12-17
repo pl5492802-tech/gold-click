@@ -43,7 +43,8 @@ typedef struct {
     int ipart, iflut;
     uint32_t sorte;        /* sorteio dos efeitos visuais */
     unsigned eventos;      /* copia dos eventos deste quadro, para som e vibracao */
-    int lobby, lobby_sel;  /* menu principal depois da abertura */
+    int lobby, lobby_sel;  /* menu principal depois da abertura (0 Jogar, 1 Ranking, 2 Config, 3 Creditos, 4 Sair) */
+    int creditos;          /* tela Creditos aberta pelo lobby */
     float lobby_fase;      /* relogio do clique animado da moeda no lobby (0..LOBBY_CICLO) */
     int tela_saves, save_sel, slot_ativo, slot_pedido;
     Jogo saves[3]; uint8_t save_existe[3];
