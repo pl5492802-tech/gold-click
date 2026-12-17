@@ -171,6 +171,8 @@ int    jogo_comprar_gera(Jogo *j, int i);
 int    jogo_comprar_poda(Jogo *j, int i);
 int    jogo_astro_aberto(const Jogo *j);
 double jogo_bonus_calor(const Jogo *j);         /* x1,0 a x1,5: calor da lava na producao de lava */
+double jogo_bonus_recife(const Jogo *j);        /* Mundo Aquatico: bonus por tipo de maquina diferente */
+double jogo_bonus_orbita(const Jogo *j);        /* Mundo Celestial: bonus por maquina dos outros mundos */
 double jogo_bonus_lava(const Jogo *j);          /* multiplicador que a lava da no cristal */              /* 0 se o mundo de cristal ainda esta trancado */
 /* ganho offline */
 int    jogo_afk_horas(const Jogo *j);             /* maximo de horas pagas por ausencia */

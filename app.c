@@ -1676,10 +1676,10 @@ static void painel(const App *a)
             snprintf(s, sizeof s, TR("%d de %d  |  +%d%% em tudo  |  %s", "%d de %d  |  +%d%% en todo  |  %s"),
                      jogo_conq_qtd(j), NCONQ, jogo_conq_pts(j), jogo_titulo(j));
         } else if (a->aba == ABA_GARIMPO && j->mundo == 4) {
-            snprintf(s,sizeof s,TR("Constelações: cada máquina estelar acende novas estrelas","Constelaciones: cada máquina estelar enciende nuevas estrellas"));
+            snprintf(s,sizeof s,TR("Órbita x%.2f  |  máquinas: x3 em 10, x9 em 25, x27 em 50","Órbita x%.2f  |  máquinas: x3 en 10, x9 en 25, x27 en 50"),jogo_bonus_orbita(j));
         } else if (a->aba == ABA_GARIMPO && j->mundo == 3) {
         } else if (a->aba == ABA_GARIMPO && j->mundo == 3) {
-            snprintf(s,sizeof s,TR("Recifes vivos: cultive corais para ampliar a produção","Arrecifes vivos: cultiva corales para ampliar la producción"));
+            snprintf(s,sizeof s,TR("Diversidade x%.2f  |  dobra em 25/50/100/200","Diversidad x%.2f  |  se duplica en 25/50/100/200"),jogo_bonus_recife(j));
         } else if (a->aba == ABA_GARIMPO && j->mundo == 2) {
             snprintf(s, sizeof s, TR("Calor: x%.2f na lava  |  Bônus no cristal: x%.2f", "Calor: x%.2f en la lava  |  Bono al cristal: x%.2f"), jogo_bonus_calor(j), jogo_bonus_lava(j));
         } else if (a->aba == ABA_GARIMPO && j->mundo) {

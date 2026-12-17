@@ -60,12 +60,12 @@ const Gerador GERW[NGER] = {
 };
 
 const Poder PODW[NPODW] = {
-    { "Luvas de Coral", "Clique de coral vale o dobro", 200, "Guantes de Coral", "El clic de coral vale el doble" },
-    { "Corrente Marinha", "Produção de corais +50%", 5000, "Corriente Marina", "Producción de corales +50%" },
-    { "Pérola de Impacto", "Clique de coral vale o triplo", 50000, "Perla de Impacto", "El clic de coral vale el triple" },
-    { "Maré Viva", "Produção de corais x2", 5e5, "Marea Viva", "Producción de corales x2" },
-    { "Jardim Abissal", "Cada máquina de coral dá +2% de produção", 5e6, "Jardín Abisal", "Cada máquina de coral da +2% de producción" },
-    { "Coração do Oceano", "Produção de corais x3", 5e7, "Corazón del Océano", "Producción de corales x3" },
+    { "Luvas de Coral",     "Clique de coral vale o dobro",                   200,   "Guantes de Coral", "El clic de coral vale el doble" },
+    { "Rede de Pesca",      "Clique ganha +5% da produção por segundo",       5000,  "Red de Pesca", "El clic gana +5% de la producción por segundo" },
+    { "Recife Colorido",    "Diversidade sobe de +12% para +20% por tipo",    50000, "Arrecife Colorido", "Diversidad sube de +12% a +20% por tipo" },
+    { "Cardume",            "Produção x2 com 5 tipos de máquina ou mais",     5e5,   "Cardumen", "Producción x2 con 5 tipos de máquina o más" },
+    { "Jardim Abissal",     "Cada máquina de coral dá +2% de produção",       5e6,   "Jardín Abisal", "Cada máquina de coral da +2% de producción" },
+    { "Coração do Oceano",  "Produção x3 (x5 com os 8 tipos de máquina)",     5e7,   "Corazón del Océano", "Producción x3 (x5 con los 8 tipos de máquina)" },
 };
 
 const Gerador GERA[NGER] = {
@@ -80,12 +80,12 @@ const Gerador GERA[NGER] = {
 };
 
 const Poder PODA[NPODA] = {
-    { "Luvas Estelares", "Clique de estrela vale o dobro", 200, "Guantes Estelares", "El clic de estrella vale el doble" },
-    { "Vento Solar", "Produção de estrelas +50%", 5000, "Viento Solar", "Producción de estrellas +50%" },
-    { "Supernova", "Clique de estrela vale o triplo", 50000, "Supernova", "El clic de estrella vale el triple" },
-    { "Aurora Cósmica", "Produção de estrelas x2", 5e5, "Aurora Cósmica", "Producción de estrellas x2" },
-    { "Constelação Viva", "Cada máquina estelar dá +2% de produção", 5e6, "Constelación Viva", "Cada máquina estelar da +2% de producción" },
-    { "Coração do Cosmos", "Produção de estrelas x3", 5e7, "Corazón del Cosmos", "Producción de estrellas x3" },
+    { "Luvas Estelares",    "Clique de estrela vale o dobro",                 200,   "Guantes Estelares", "El clic de estrella vale el doble" },
+    { "Vento Solar",        "Cada máquina de coral dá +0,5% de estrelas",     5000,  "Viento Solar", "Cada máquina de coral da +0,5% de estrellas" },
+    { "Supernova",          "Clique ganha +10% da produção por segundo",      50000, "Supernova", "El clic gana +10% de la producción por segundo" },
+    { "Aurora Cósmica",     "A Órbita dobra: +1% por máquina dos outros mundos", 5e5, "Aurora Cósmica", "La Órbita se duplica: +1% por máquina de otros mundos" },
+    { "Constelação Viva",   "Cada tipo com 25+ máquinas dá x1,25",            5e6,   "Constelación Viva", "Cada tipo con 25+ máquinas da x1,25" },
+    { "Coração do Cosmos",  "Produção x3 e clique de estrela x2",             5e7,   "Corazón del Cosmos", "Producción x3 y clic de estrella x2" },
 };
 
 const Poder PODL[NPODL] = {
@@ -265,7 +265,9 @@ static double marco(int n)
 /* identidade de cada mundo:
    OURO    constante: custo x1,15, dobra em 25/50/100/200 (o ritmo base do jogo)
    CRISTAL cadeia:    custo x1,14 e cada maquina da +0,5% a cada maquina do nivel de baixo
-   LAVA    explosiva: custo x1,20, dobra mais cedo (10/25/50/100) e rende ate +50% com a barra de calor cheia */
+   LAVA    explosiva: custo x1,20, dobra mais cedo (10/25/50/100) e rende ate +50% com a barra de calor cheia
+   AQUA    recife:    custo x1,16 (o mais barato), dobra em 25/50/100/200 e cada TIPO de maquina diferente rende +12%
+   CELESTE orbita:    custo x1,26 (o mais caro), marcos enormes (x3 em 10, x9 em 25, x27 em 50) e +0,5% por maquina dos outros mundos */
 static double marco_lava(int n)
 {
     return (n >= 100 ? 16 : n >= 50 ? 8 : n >= 25 ? 4 : n >= 10 ? 2 : 1);
@@ -273,7 +275,33 @@ static double marco_lava(int n)
 
 static double cresc(int mundo)
 {
-    return mundo == 4 ? 1.24 : mundo == 3 ? 1.22 : mundo == 2 ? 1.20 : mundo == 1 ? 1.14 : 1.15;
+    return mundo == 4 ? 1.26 : mundo == 3 ? 1.16 : mundo == 2 ? 1.20 : mundo == 1 ? 1.14 : 1.15;
+}
+
+static double marco_astro(int n)
+{
+    return (n >= 50 ? 27 : n >= 25 ? 9 : n >= 10 ? 3 : 1);
+}
+
+static int tipos_com(const int *g, int minimo)
+{
+    int t = 0;
+    for (int i = 0; i < NGER; i++) if (g[i] >= minimo) t++;
+    return t;
+}
+
+/* Mundo Aquatico: cada tipo de maquina diferente que o jogador tem rende +12% (+20% com o Recife Colorido) */
+double jogo_bonus_recife(const Jogo *j)
+{
+    return 1.0 + (j->podw[2] ? 0.20 : 0.12) * tipos_com(j->gerw, 1);
+}
+
+/* Mundo Celestial: +0,5% (+1% com a Aurora Cosmica) por maquina de ouro, cristal, lava e coral */
+double jogo_bonus_orbita(const Jogo *j)
+{
+    int n = 0;
+    for (int i = 0; i < NGER; i++) n += j->ger[i] + j->gerc[i] + j->gerl[i] + j->gerw[i];
+    return 1.0 + (j->poda[3] ? 0.01 : 0.005) * n;
 }
 
 /* cada maquina de cristal rende +0,5% por maquina do nivel de baixo */
@@ -358,19 +386,21 @@ int jogo_aqua_aberto(const Jogo *j)
 double jogo_aqua_por_segundo(const Jogo *j)
 {
     double p = 0;
-    for (int i = 0; i < NGER; i++) p += GERW[i].producao * j->gerw[i] * marco_lava(j->gerw[i]);
-    if (j->podw[1]) p *= 1.5;
-    if (j->podw[3]) p *= 2;
-    if (j->podw[4]) { int total=0; for(int i=0;i<NGER;i++) total+=j->gerw[i]; p *= 1.0+0.02*total; }
-    if (j->podw[5]) p *= 3;
+    for (int i = 0; i < NGER; i++) p += GERW[i].producao * j->gerw[i] * marco(j->gerw[i]);
+    int tipos = tipos_com(j->gerw, 1), total = 0;
+    for (int i = 0; i < NGER; i++) total += j->gerw[i];
+    p *= jogo_bonus_recife(j);
+    if (j->podw[3] && tipos >= 5) p *= 2;
+    if (j->podw[4]) p *= 1.0 + 0.02 * total;
+    if (j->podw[5]) p *= tipos >= NGER ? 5 : 3;
     return p * (1.0 + 0.01 * jogo_conq_pts(j)) * (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_estrelas(j);
 }
 
 double jogo_aqua_por_clique(const Jogo *j)
 {
-    return (1.0 + 0.01 * jogo_conq_pts(j) + 0.5 * j->clq[8]) * (j->podw[0] ? 2.0 : 1.0) * (j->podw[2] ? 3.0 : 1.0) *
+    return (1.0 + 0.01 * jogo_conq_pts(j)) * (j->podw[0] ? 2.0 : 1.0) *
            (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_estrelas(j) *
-           jogo_mult_combo(j) + 0.02 * jogo_aqua_por_segundo(j);
+           jogo_mult_combo(j) + (j->podw[1] ? 0.07 : 0.02) * jogo_aqua_por_segundo(j);
 }
 
 double jogo_custo_gerw(const Jogo *j, int i)
@@ -396,19 +426,19 @@ int jogo_astro_aberto(const Jogo *j)
 double jogo_astro_por_segundo(const Jogo *j)
 {
     double p = 0;
-    for (int i = 0; i < NGER; i++) p += GERA[i].producao * j->gera[i] * marco_lava(j->gera[i]);
-    if (j->poda[1]) p *= 1.5;
-    if (j->poda[3]) p *= 2;
-    if (j->poda[4]) { int total = 0; for (int i = 0; i < NGER; i++) total += j->gera[i]; p *= 1.0 + 0.02 * total; }
+    for (int i = 0; i < NGER; i++) p += GERA[i].producao * j->gera[i] * marco_astro(j->gera[i]);
+    if (j->poda[1]) { int c = 0; for (int i = 0; i < NGER; i++) c += j->gerw[i]; p *= 1.0 + 0.005 * c; }
+    if (j->poda[4]) p *= pow(1.25, tipos_com(j->gera, 25));
     if (j->poda[5]) p *= 3;
+    p *= jogo_bonus_orbita(j);
     return p * (1.0 + 0.01 * jogo_conq_pts(j)) * (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_estrelas(j);
 }
 
 double jogo_astro_por_clique(const Jogo *j)
 {
-    return (1.0 + 0.01 * jogo_conq_pts(j)) * (j->poda[0] ? 2.0 : 1.0) * (j->poda[2] ? 3.0 : 1.0) *
+    return (1.0 + 0.01 * jogo_conq_pts(j)) * (j->poda[0] ? 2.0 : 1.0) * (j->poda[5] ? 2.0 : 1.0) *
            (j->frenesi > 0 ? 7.0 : 1.0) * jogo_bonus_estrelas(j) *
-           jogo_mult_combo(j) + 0.02 * jogo_astro_por_segundo(j);
+           jogo_mult_combo(j) + (j->poda[2] ? 0.12 : 0.02) * jogo_astro_por_segundo(j);
 }
 
 double jogo_custo_gera(const Jogo *j, int i)
