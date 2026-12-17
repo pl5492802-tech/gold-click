@@ -213,6 +213,31 @@ static void estrela_icone(float t, float x, float y, float lado, float al)
     risco(px[0],py[0],px[2],py[2],lado*0.025f,tom(0xFFFFFFFF,1,al));
 }
 
+/* alga: tres folhas onduladas */
+static void alga_icone(float t, float x, float y, float lado, float al)
+{
+    for (int f = -1; f <= 1; f++) {
+        float px = x + lado * 0.5f, py = y + lado * 0.95f;
+        for (int i = 1; i <= 4; i++) {
+            float nx = x + lado * (0.5f + f * 0.09f * i + 0.08f * sinf(t * 3 + i * 1.6f + f));
+            float ny = y + lado * (0.95f - (f ? 0.18f : 0.22f) * i);
+            risco(px, py, nx, ny, lado * (0.17f - 0.025f * i), alfa(f ? 0xFF2FA866 : 0xFF5CE68A, al));
+            px = nx; py = ny;
+        }
+    }
+}
+
+/* pepita de cada mundo: ouro, cristal, magma, alga ou estrela */
+static void pepita_mundo(int mundo, float t, float x, float y, float lado, float al)
+{
+    if (al > 1) al = 1;
+    if (mundo == 1) gema(t, x, y, lado, al);
+    else if (mundo == 2) rocha(t, x, y, lado, al);
+    else if (mundo == 3) alga_icone(t, x, y, lado, al);
+    else if (mundo == 4) estrela_icone(t, x, y, lado, al);
+    else spr(S_PEPITA, x, y, lado, lado, alfa(0xFFFFFFFF, al));
+}
+
 /* moeda no mundo do ouro, cristal no mundo de cristal, rocha no de lava */
 static void icone_mundo(const Jogo *j, float t, float x, float y, float lado, float al);
 
@@ -745,7 +770,7 @@ void app_passo(App *a, unsigned seg, unsigned novo, float dt)
             formatar(a->j.ultima_pepita, n, sizeof n);
             snprintf(s, sizeof s, TR("Você ganhou %s de %s", "Ganaste %s de %s"), n,
                      a->j.mundo == 2 ? "lava" : a->j.mundo == 1 ? "cristal" : TR("ouro", "oro"));
-            avisar(a, a->j.premio == PR_TESOURO ? (a->j.mundo ? TR("GEODO x10!", "¡GEODA x10!") : TR("TESOURO x10!", "¡TESORO x10!")) : TR("PEPITA!", "¡PEPITA!"), s);
+            avisar(a, a->j.premio == PR_TESOURO ? (a->j.mundo ? TR("GEODO x10!", "¡GEODA x10!") : TR("TESOURO x10!", "¡TESORO x10!")) : a->j.mundo == 4 ? TR("ESTRELA!", "¡ESTRELLA!") : a->j.mundo == 3 ? TR("ALGA!", "¡ALGA!") : a->j.mundo == 2 ? TR("MAGMA!", "¡MAGMA!") : a->j.mundo ? TR("CRISTAL!", "¡CRISTAL!") : TR("PEPITA!", "¡PEPITA!"), s);
             break;
         case PR_RESSONANCIA: avisar(a, TR("RESSONÂNCIA!", "¡RESONANCIA!"), TR("Produção de cristal x15 por 20 segundos", "Producción de cristal x15 por 20 segundos")); break;
         case PR_CALOR:   avisar(a, TR("SUPERAQUECIMENTO!", "¡SOBRECALENTAMIENTO!"), TR("Calor enche 6x mais rápido por 15 segundos", "El calor sube 6x más rápido por 15 segundos")); break;
@@ -1111,7 +1136,7 @@ static void lado_moeda(const App *a)
     for (int i = 0; i < NPART; i++) {
         const Part *p = &a->part[i];
         if (p->vida <= 0) continue;
-        if (p->tipo) spr(S_PEPITA, p->x - p->tam / 2, p->y - p->tam / 2, p->tam, p->tam, alfa(0xFFFFFFFF, p->vida * 2.5f));
+        if (p->tipo) pepita_mundo(j->mundo, a->t, p->x - p->tam / 2, p->y - p->tam / 2, p->tam, p->vida * 2.5f);
         else icone_mundo(j, a->t, p->x - p->tam / 2, p->y - p->tam / 2, p->tam, p->vida * 2.5f);
     }
     for (int i = 0; i < NFLUT; i++) {
@@ -1142,8 +1167,9 @@ static void lado_moeda(const App *a)
     if (j->pepita_viva > 0) {
         float x = (float)j->pepita_x, y = (float)j->pepita_y + sinf(a->t * 6) * 8;
         float v = j->pepita_viva < 2 && fmodf(a->t, 0.2f) < 0.1f ? 0.35f : 1.0f;
-        spr(S_BRILHO, x - 90, y - 90, 180, 180, alfa(0xD0FFF0A0, v));
-        spr(S_PEPITA, x - 48, y - 48, 96, 96, alfa(0xFFFFFFFF, v));
+        static const uint32_t BRILHO[5] = { 0xD0FFF0A0, 0xD080E8FF, 0xD0FF7030, 0xD060FFA0, 0xD0C7A7FF };
+        spr(S_BRILHO, x - 90, y - 90, 180, 180, alfa(BRILHO[j->mundo], v));
+        pepita_mundo(j->mundo, a->t, x - 48, y - 48, 96, v);
         botao(x - 50, y + 46, "Y", 0xFFC99A10, TR("Pegar!", "¡Atrapar!"), 0);
     }
 }
@@ -2052,14 +2078,11 @@ static void tela_saves(const App *a)
         if (sel) spr(S_BRILHO, bx - 30, by - 22, sb->w + 60, sb->h + 44, alfa(0xFFFFC040, 0.35f + 0.25f * pulso));
         spr(barra[mundo], bx, by, sb->w, sb->h, sel ? 0xFFFFFFFF : 0xFFA8A8A8);
         spr(titulo[i], 940 * K, (t + 14) * K, st->w, st->h, sel ? 0xFFFFFFFF : 0xFFBBBBBB);
-        spr(mundo_img[base_mundo], 900 * K, (t + 76) * K, sm->w, sm->h, sel ? 0xFFFFFFFF : 0xFFBBBBBB);
-        if (mundo >= 3) {
-            /* Sobrepoe o rótulo de lava antigo com a identidade do mundo mais recente. */
-            uint32_t cor = mundo == 4 ? 0xFFC7A7FF : 0xFF62DFFF;
-            ret(710 * K, (t + 74) * K, 280 * K, 30 * K, 0xD9121020);
-            sombra(850 * K, (t + 82) * K, 19 * K, cor, 1,
-                   mundo == 4 ? "MUNDO CELESTIAL" : "MUNDO AQUÁTICO");
-        }
+        if (mundo < 3)
+            spr(mundo_img[base_mundo], 900 * K, (t + 76) * K, sm->w, sm->h, sel ? 0xFFFFFFFF : 0xFFBBBBBB);
+        else    /* sem arte propria: so o nome, sem retangulo */
+            sombra(1078 * K, (t + 78) * K, 30, sel ? 0xFFFFE45A : 0xFFC0AC44, 1,
+                   mundo == 4 ? "Mundo Celestial" : TR("Mundo Aquático", "Mundo Acuático"));
         char linha[96], din[32];
         if (existe) {
             double valor = mundo == 4 ? j->astros : mundo == 3 ? j->corais : mundo == 2 ? j->magma : mundo == 1 ? j->cristal : j->ouro;
@@ -2113,9 +2136,16 @@ static void tela_ranking(const App *a)
         sombra(755, 596, w == 3 ? 22 : 26, 0xFFFFFFFF, 1, TR(SEU[w][0], SEU[w][1]));
         static const float IY[6] = { 254, 333, 402, 469, 530, 609 };
         for (int i = 0; i < 6; i++) {
-            if (w == 0) gema(0, 1092, IY[i] - 26, 52, 1);
-            else if (w == 1) rocha(0, 1092, IY[i] - 26, 52, 1);
-            else caixa(1100, IY[i] - 18, 36, 36, 18, w == 2 ? 0xFFFF6F61 : 0xFF9AB8FF);
+            /* medalhao: aro dourado e fundo na cor do mundo, cobrindo a moeda de ouro da arte */
+            static const uint32_t FUNDO[4] = { 0xFF12406A, 0xFF5A160C, 0xFF0A4A55, 0xFF241650 };
+            float y = IY[i] - 28;
+            caixa(1090, y, 56, 56, 28, 0xFFFFD23C);
+            caixa(1094, y + 4, 48, 48, 24, FUNDO[w]);
+            float x = 1097, iy = y + 7;
+            if (w == 0) gema(a->t, x, iy, 42, 1);
+            else if (w == 1) rocha(a->t, x, iy, 42, 1);
+            else if (w == 2) coral_icone(a->t, x, iy, 42, 1);
+            else estrela_icone(a->t, x, iy, 42, 1);
         }
     }
 
