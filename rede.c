@@ -29,10 +29,10 @@ static int erro_cod, erro_pub;   /* ultimo motivo da falha: 1 DNS, 2 socket, 3 c
 static RankLinha lido[RANK_MAX];
 static int nlido;
 static char p_nome[24];
-static double p_pontos[3];
+static double p_pontos[5];
 static int p_mundo;
-static const char *const PRIV[3] = { DREAMLO_PRIVADA, DREAMLO_PRIVADA_2, DREAMLO_PRIVADA_3 };
-static const char *const PUB[3]  = { DREAMLO_PUBLICA, DREAMLO_PUBLICA_2, DREAMLO_PUBLICA_3 };
+static const char *const PRIV[5] = { DREAMLO_PRIVADA, DREAMLO_PRIVADA_2, DREAMLO_PRIVADA_3, DREAMLO_PRIVADA_4, DREAMLO_PRIVADA_5 };
+static const char *const PUB[5]  = { DREAMLO_PUBLICA, DREAMLO_PUBLICA_2, DREAMLO_PUBLICA_3, DREAMLO_PUBLICA_4, DREAMLO_PUBLICA_5 };
 
 static int chaves_ok(int m)
 {
@@ -129,7 +129,7 @@ static int baixar_top(RankLinha *tmp, int *n)
     return 1;
 }
 
-static long ja_enviado[3][1];    /* ultima pontuacao enviada de cada mundo: nao reenvia igual */
+static long ja_enviado[5][1];    /* ultima pontuacao enviada de cada mundo: nao reenvia igual */
 
 static void *trabalho(void *x)
 {
@@ -146,7 +146,7 @@ recomecar:;
     } else {
         publicar(tmp, 0, RANK_ERRO);
     }
-    for (int m = 0; m < 3; m++) {
+    for (int m = 0; m < 5; m++) {
         if (!chaves_ok(m) || !p_nome[0] || p_pontos[m] <= 0) continue;
         long sc = (long)(log10(p_pontos[m] + 1) * 1e6);
         if (sc == ja_enviado[m][0]) continue;
@@ -161,7 +161,7 @@ recomecar:;
     return NULL;
 }
 
-void rede_ranking_pedir(const char *nome, const double pontos[3], int mundo)
+void rede_ranking_pedir(const char *nome, const double pontos[5], int mundo)
 {
     pthread_mutex_lock(&trava);
     if (ocupado) {                        /* ainda enviando: guarda o pedido novo e a thread refaz ao terminar */

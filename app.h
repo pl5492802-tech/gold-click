@@ -57,8 +57,8 @@ typedef struct {
     int rank_pedir;        /* pedido para a plataforma: enviar pontuacao e baixar o Top */
     double rank_pontos;    /* melhor ouro total entre os saves (vai para o ranking) */
     int rank_estado, rank_n, rank_erro;   /* rank_erro: motivo da falha de rede (ver rede.c) */
-    int rank_mundo;        /* aba do ranking: 0 ouro, 1 cristal, 2 lava */
-    double rank_todos[3];  /* melhor total de cada mundo entre os saves */
+    int rank_mundo;        /* aba do ranking: 0 ouro, 1 cristal, 2 lava, 3 aquatico, 4 celestial */
+    double rank_todos[5];  /* melhor total de cada mundo entre os saves */
     RankLinha rank[RANK_MAX];
     char rank_eu[24];      /* gamertag de quem esta jogando ("" = ninguem entrou) */           /* o que rendeu enquanto o console ficou desligado */
 } App;

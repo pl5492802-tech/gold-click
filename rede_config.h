@@ -8,3 +8,8 @@
 #define DREAMLO_PUBLICA_2 "6b22b7d18f40bb1b94e7de17"
 #define DREAMLO_PRIVADA_3 "aMjNib_avUC2vKRrKsGJnAmmUE7pCZ3kqnvtf0Gfc6LA"
 #define DREAMLO_PUBLICA_3 "6b22b7f48f40bb1b94e7de1f"
+/* Mundo 4 (aquatico) e Mundo 5 (celestial) */
+#define DREAMLO_PRIVADA_4 "BS-oB5TIfEK4pQm2Ea2GvAwkwk8SpN7k6kodgFmpFI7g"
+#define DREAMLO_PUBLICA_4 "6b23d2f58f40bb1b94e8521c"
+#define DREAMLO_PRIVADA_5 "DXNUtHJPC06zzotWZ6R-WwsZte1JBs4U6RvykYYvlReQ"
+#define DREAMLO_PUBLICA_5 "6b23d31d8f40bb1b94e85235"

@@ -384,16 +384,16 @@ static void abrir_ranking(App *a)
 {
     if (a->slot_ativo >= 0) a->j.rank_vezes++;   /* conquista Competidor */
     else a->rank_visto = 1;
-    double m[3] = { 0, 0, 0 };
+    double m[5] = { 0 };
     for (int i = 0; i < 3; i++) {
         const Jogo *j = a->slot_ativo == i ? &a->j : &a->saves[i];
         if (!a->save_existe[i] && a->slot_ativo != i) continue;
-        const double t[3] = { j->total_geral, j->cristal_total, j->magma_total };
-        for (int w = 0; w < 3; w++) if (t[w] > m[w]) m[w] = t[w];
+        const double t[5] = { j->total_geral, j->cristal_total, j->magma_total, j->corais_total, j->astros_total };
+        for (int w = 0; w < 5; w++) if (t[w] > m[w]) m[w] = t[w];
     }
     if (!a->lobby) {                     /* jogando: vale o que esta na tela agora */
-        const double t[3] = { a->j.total_geral, a->j.cristal_total, a->j.magma_total };
-        for (int w = 0; w < 3; w++) if (t[w] > m[w]) m[w] = t[w];
+        const double t[5] = { a->j.total_geral, a->j.cristal_total, a->j.magma_total, a->j.corais_total, a->j.astros_total };
+        for (int w = 0; w < 5; w++) if (t[w] > m[w]) m[w] = t[w];
     }
     memcpy(a->rank_todos, m, sizeof m);
     a->rank_pontos = m[a->rank_mundo];
@@ -408,8 +408,8 @@ static void ranking_passo(App *a, unsigned novo)
         a->ranking = 0;
         if (a->rank_da_pausa) { a->rank_da_pausa = 0; a->pausa = 1; }
     } else if ((novo & (C_Y | C_LB | C_RB)) && a->rank_estado != RANK_CARREGANDO) {
-        if (novo & C_LB) a->rank_mundo = (a->rank_mundo + 2) % 3;
-        if (novo & C_RB) a->rank_mundo = (a->rank_mundo + 1) % 3;
+        if (novo & C_LB) a->rank_mundo = (a->rank_mundo + 4) % 5;
+        if (novo & C_RB) a->rank_mundo = (a->rank_mundo + 1) % 5;
         a->rank_pontos = a->rank_todos[a->rank_mundo];
         a->rank_n = 0;
         a->rank_pedir = 1; a->rank_estado = RANK_CARREGANDO;
@@ -2093,17 +2093,20 @@ static void tela_ranking(const App *a)
     ret(0, 0, 1280, 720, 0xFF080410);
     spr(S_MAPA_RANKING, 0, 0, 1280, 720, 0xFFFFFFFF);
 
-    /* mundos 2 e 3: cobre os textos e moedas de ouro da arte */
+    /* mundos 2 a 5: cobre os textos e moedas de ouro da arte */
     if (a->rank_mundo) {
-        int lv = a->rank_mundo == 2;
+        static const char *const TOT[4][2] = { { "Cristal Total", "Cristal Total" }, { "Lava Total", "Lava Total" }, { "Coral Total", "Coral Total" }, { "Estrelas", "Estrellas" } };
+        static const char *const SEU[4][2] = { { "Seu Cristal:", "Tu Cristal:" }, { "Sua Lava:", "Tu Lava:" }, { "Seu Coral:", "Tu Coral:" }, { "Suas Estrelas:", "Tus Estrellas:" } };
+        int w = a->rank_mundo - 1;
         caixa(872, 162, 240, 34, 4, 0xFFFFC818);
-        sombra(990, 164, 26, 0xFFFFFFFF, 1, lv ? TR("Lava Total", "Lava Total") : TR("Cristal Total", "Cristal Total"));
+        sombra(990, 164, 26, 0xFFFFFFFF, 1, TR(TOT[w][0], TOT[w][1]));
         caixa(660, 594, 190, 34, 4, 0xFFF8A810);
-        sombra(755, 596, 26, 0xFFFFFFFF, 1, lv ? TR("Sua Lava:", "Tu Lava:") : TR("Seu Cristal:", "Tu Cristal:"));
+        sombra(755, 596, w == 3 ? 22 : 26, 0xFFFFFFFF, 1, TR(SEU[w][0], SEU[w][1]));
         static const float IY[6] = { 254, 333, 402, 469, 530, 609 };
         for (int i = 0; i < 6; i++) {
-            if (lv) rocha(0, 1092, IY[i] - 26, 52, 1);
-            else gema(0, 1092, IY[i] - 26, 52, 1);
+            if (w == 0) gema(0, 1092, IY[i] - 26, 52, 1);
+            else if (w == 1) rocha(0, 1092, IY[i] - 26, 52, 1);
+            else caixa(1100, IY[i] - 18, 36, 36, 18, w == 2 ? 0xFFFF6F61 : 0xFF9AB8FF);
         }
     }
 
@@ -2150,11 +2153,11 @@ static void tela_ranking(const App *a)
     float x = 100;
     botao(x, 676, "Y", 0xFFC99A10, TR("Atualizar", "Actualizar"), &x);
     botao(x + 30, 676, "LB", 0xFF505060, "", &x);
-    for (int w = 0; w < 3; w++) {
-        static const char *const M[3] = { "Mundo 1", "Mundo 2", "Mundo 3" };
-        caixa(x + 10, 672, 120, 36, 10, w == a->rank_mundo ? 0xFFF5B82E : 0xC0322442);
-        sombra(x + 70, 678, 20, 0xFFFFFFFF, 1, M[w]);
-        x += 130;
+    for (int w = 0; w < 5; w++) {
+        static const char *const M[5] = { "Mundo 1", "Mundo 2", "Mundo 3", "Mundo 4", "Mundo 5" };
+        caixa(x + 10, 672, 90, 36, 10, w == a->rank_mundo ? 0xFFF5B82E : 0xC0322442);
+        sombra(x + 55, 678, 18, 0xFFFFFFFF, 1, M[w]);
+        x += 98;
     }
     botao(x + 20, 676, "RB", 0xFF505060, "", &x);
     if (!a->rank_eu[0]) txt(x, 680, 16, 0xFFC8BCAC, 0, TR("Entre num perfil do Xbox para aparecer", "Inicia sesión en un perfil para aparecer"));
